@@ -31,6 +31,12 @@ const deferred = {
   // Expo CLI and expo-updates' Node tooling for code-signing certificates, which this app does not
   // configure; the shipped app verifies nothing with it. No release fixes it yet.
   'node-forge': 'node-forge publishing a release above 1.4.0',
+
+  // `tar` 7's advisories (GHSA-mhqm-9wj8-w7r4 and others) are about extracting a hostile archive. Only the
+  // Expo CLI uses it, on a developer's machine, for Expo's own templates and app downloads; nothing ships.
+  // Every fix is in 8.x, which refuses the streaming `extract()` the CLI calls ("extract needs input or
+  // file"), so an override breaks `expo prebuild`. Expo CLI 58 no longer depends on it.
+  tar: 'the Expo SDK 58 upgrade (@expo/cli 58)',
 };
 
 const run = promisify(execFile);
