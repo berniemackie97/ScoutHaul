@@ -33,7 +33,9 @@ public sealed record WorkTaskDto(
     Guid? EntityId = null,
     // The marketplace's own page for it, opened in a new tab.
     string? ExternalUrl = null,
-    string? Platform = null);
+    string? Platform = null,
+    // The item and account, when the task is about one listing HaulScout Sync can open.
+    CoverageTarget? ListingTarget = null);
 
 public sealed record WorkLaneDto(string Key, string Label, string Hint, IReadOnlyList<WorkTaskDto> Tasks);
 

@@ -224,7 +224,7 @@ public sealed class InventoryMergeStoreTests(PostgresFixture postgres)
         [
             "AcquisitionLotItem.InventoryItemId", "BuyRecommendation.InventoryItemId", "CartLine.InventoryItemId",
             "ChannelListing.InventoryItemId", "Expense.InventoryItemId", "InventoryBundleComponent.BundleInventoryItemId",
-            "InventoryBundleComponent.ComponentInventoryItemId", "InventoryIssue.InventoryItemId", "InventoryPhoto.InventoryItemId",
+            "InventoryBundleComponent.ComponentInventoryItemId", "InventoryIssue.InventoryItemId", "InventoryPhoto.InventoryItemId", "ListingTask.InventoryItemId",
             "Listing.InventoryItemId", "MarketAnalysis.InventoryItemId", "MarketObservation.InventoryItemId", "OrderLine.InventoryItemId",
             "PlatformListing.ReconciledInventoryItemId", "PlatformOrderLine.InventoryItemId", "ResaleTask.InventoryItemId",
             "Sale.InventoryItemId", "SalesTaxUseEntry.InventoryItemId", "StoreListing.InventoryItemId", "StorefrontOffer.InventoryItemId",

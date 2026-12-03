@@ -104,7 +104,8 @@ export type PageKind = "sign-in" | "challenge" | "seller" | "other";
 
 /**
  * One marketplace. An adapter only reads the seller's own account — orders, fees, listings — and
- * never engages with anything on the site: no sharing, following, offers or listing changes.
+ * never engages with anything on the site: no sharing, following, offers or listing changes. Filling in a form a
+ * person approved is apart from this, in `listing/`.
  */
 export interface MarketplaceAdapter {
   readonly platform: string;

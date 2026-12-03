@@ -87,6 +87,7 @@ public static class DependencyInjection
         services.AddScoped<IPlatformOrderImportStore>(services => services.GetRequiredService<EfPlatformOrderStore>());
         services.AddScoped<IPlatformOrderFeeEnrichmentStore>(services => services.GetRequiredService<EfPlatformOrderStore>());
         services.AddScoped<IMarketplaceRefundImportStore>(services => services.GetRequiredService<EfPlatformOrderStore>());
+        services.AddScoped<IChannelCoverageStore, EfChannelCoverageStore>();
         services.AddScoped<IChannelDelistStore, EfChannelDelistStore>();
         services.AddScoped<ISoldListingStore, EfSoldListingStore>();
         services.AddScoped<IInventoryPhotoBackfillStore, EfInventoryPhotoBackfillStore>();

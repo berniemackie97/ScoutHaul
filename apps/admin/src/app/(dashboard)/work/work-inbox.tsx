@@ -38,7 +38,7 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
       } else if (event.key === "k" || event.key === "ArrowUp") {
         const previous = tasks[Math.max(0, index - 1)];
         if (previous) setSelectedKey(previous.key ?? null);
-      } else if (event.key === "Enter" && selected?.actionHref && selected.type !== "delist") {
+      } else if (event.key === "Enter" && selected?.actionHref && selected.type !== "delist" && selected.type !== "listing-task") {
         window.location.assign(selected.actionHref);
       } else {
         return;

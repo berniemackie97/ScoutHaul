@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Card } from "@overhaul/ui";
-import { Radio, Store, Globe } from "lucide-react";
+import { ArrowRight, Radio, Store, Globe } from "lucide-react";
 import { getApiClient } from "@/lib/api";
 import { ChannelManager } from "./channel-manager";
 import { refusal } from "@/lib/page-access";
@@ -36,6 +37,16 @@ export default async function ChannelsPage() {
           reports, admin actions, and the listing helper while you work in your own browser.
         </p>
       </header>
+
+      <Link href="/channels/coverage" className="group block">
+        <Card className="flex items-center justify-between gap-4 p-5 transition-colors group-hover:border-copper/50">
+          <div>
+            <p className="font-semibold">Where items are listed</p>
+            <p className="text-muted-foreground mt-1 text-sm">On sale in one place and not another: post them, mark them already listed, or leave them out.</p>
+          </div>
+          <ArrowRight className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden />
+        </Card>
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {kpis.map((kpi) => (

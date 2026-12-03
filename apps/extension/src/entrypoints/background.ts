@@ -2,9 +2,10 @@ import { browser, type Browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
 import { Agent } from "../agent/agent";
 import { portalOrigins } from "../agent/config";
-import { parseBridgeRequest, parsePopupRequest, type AgentResponse, type BridgeRequest, type BridgeStatus, type PopupRequest } from "../agent/messages";
+import { parseBridgeRequest, parsePanelRequest, parsePopupRequest, type AgentResponse, type BridgeRequest, type BridgeStatus, type PanelRequest, type PopupRequest } from "../agent/messages";
 import { afterUpdate } from "../agent/governor";
-import { pairingItem, portalItem, queuedItem, runningItem, updateGovernors } from "../agent/storage";
+import { assistsItem, pairingItem, portalItem, queuedItem, runningItem, updateGovernors } from "../agent/storage";
+import { ListingAssistant } from "../listing/assistant";
 import { SyncTabs } from "../agent/transport";
 
 const heartbeatAlarm = "haulscout-heartbeat";
@@ -12,10 +13,11 @@ const heartbeatAlarm = "haulscout-heartbeat";
 export default defineBackground(() => {
   const tabs = new SyncTabs();
   const agent = new Agent({ tabs });
+  const assistant = new ListingAssistant(agent.api);
 
   // Whatever a stopped background was in the middle of is over: start clean, and close any sync tab
   // it left open.
-  void Promise.all([runningItem.setValue(null), queuedItem.setValue([]), tabs.sweep()]);
+  void Promise.all([runningItem.setValue(null), queuedItem.setValue([]), tabs.sweep(), assistant.sweep()]);
 
   // The heartbeat is an alarm, not a timer: it survives the background being stopped between checks.
   const ensureAlarm = () => browser.alarms.create(heartbeatAlarm, { periodInMinutes: 1, delayInMinutes: 0.1 });
@@ -44,23 +46,26 @@ export default defineBackground(() => {
   browser.tabs.onUpdated.addListener((tabId, change, tab) => {
     if ((change.status === "complete" || change.url !== undefined) && tab.url) {
       void agent.noticePage(tabId, tab.url);
+      void assistant.noticePage(tabId, tab.url);
     }
   });
+  browser.tabs.onRemoved.addListener((tabId) => void assistant.letGo(tabId));
 
   browser.runtime.onMessage.addListener((message: unknown, sender: Browser.runtime.MessageSender) => {
     if (fromPopup(sender)) {
       const request = parsePopupRequest(message);
-      return request ? handlePopup(agent, request) : Promise.resolve({ ok: false, error: "Invalid request." });
+      return request ? handlePopup(agent, assistant, request) : Promise.resolve({ ok: false, error: "Invalid request." });
     }
 
     const portal = portalOf(sender);
     if (portal) {
       void portalItem.setValue(portal);
       const request = parseBridgeRequest(message);
-      return request ? handleBridge(agent, request) : Promise.resolve({ ok: false, error: "Invalid request." });
+      return request ? handleBridge(agent, assistant, request) : Promise.resolve({ ok: false, error: "Invalid request." });
     }
 
-    return undefined;
+    const panel = sender.id === browser.runtime.id && sender.tab?.id !== undefined ? parsePanelRequest(message) : null;
+    return panel ? handlePanel(assistant, sender.tab!, panel) : undefined;
   });
 
   void ensureAlarm();
@@ -79,7 +84,16 @@ function portalOf(sender: Browser.runtime.MessageSender): string | null {
   return portalOrigins.find((origin) => sender.url?.startsWith(`${origin}/`)) ?? null;
 }
 
-async function handlePopup(agent: Agent, request: PopupRequest): Promise<AgentResponse> {
+async function handlePanel(assistant: ListingAssistant, tab: Browser.tabs.Tab, request: PanelRequest): Promise<AgentResponse> {
+  if (tab.id === undefined || !((await assistsItem.getValue())[tab.id])) {
+    return { ok: false, error: "Nothing is open in this tab." };
+  }
+
+  await (request.type === "listing-done" ? assistant.done(tab.id, tab.url, request.useThisPage) : assistant.letGo(tab.id));
+  return { ok: true };
+}
+
+async function handlePopup(agent: Agent, assistant: ListingAssistant, request: PopupRequest): Promise<AgentResponse> {
   try {
     switch (request.type) {
       case "pair": {
@@ -91,6 +105,7 @@ async function handlePopup(agent: Agent, request: PopupRequest): Promise<AgentRe
       // popup follows it from storage — closing the popup must not look like stopping it.
       case "popup-opened":
         void agent.popupOpened();
+        void assistant.refresh().catch(() => undefined);
         return { ok: true };
       case "refresh":
         void agent.checkSessions({ force: true });
@@ -101,6 +116,8 @@ async function handlePopup(agent: Agent, request: PopupRequest): Promise<AgentRe
       case "resume":
         void agent.resume(request.platform);
         return { ok: true };
+      case "listing-start":
+        return { ok: true, message: await assistant.start(request.taskId) };
       case "disconnect":
         await agent.disconnect();
         return { ok: true };
@@ -112,7 +129,7 @@ async function handlePopup(agent: Agent, request: PopupRequest): Promise<AgentRe
   }
 }
 
-async function handleBridge(agent: Agent, request: BridgeRequest): Promise<BridgeStatus | AgentResponse> {
+async function handleBridge(agent: Agent, assistant: ListingAssistant, request: BridgeRequest): Promise<BridgeStatus | AgentResponse> {
   switch (request.type) {
     case "status": {
       const pairing = await pairingItem.getValue();
@@ -128,6 +145,12 @@ async function handleBridge(agent: Agent, request: BridgeRequest): Promise<Bridg
       // Don't hold the page waiting on a whole scan; it learns the outcome from the hub.
       void agent.checkIn();
       return { ok: true };
+    case "listing-start":
+      try {
+        return { ok: true, message: await assistant.start(request.taskId) };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "It could not be opened." };
+      }
     default:
       return { ok: false, error: "Unknown request." };
   }

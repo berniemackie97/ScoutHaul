@@ -76,6 +76,7 @@ public sealed class EfInventoryMergeStore(HaulScoutDbContext db) : IInventoryMer
 
         await MoveStoreListingAsync(organizationId, source, target, cancellationToken);
         await MoveChannelListingsAsync(organizationId, source, target, cancellationToken);
+        await MoveListingTasksAsync(organizationId, source, target, cancellationToken);
     }
 
     public async Task DropPhotoAsync(InventoryPhoto photo, InventoryPhoto keptCopy, CancellationToken cancellationToken)
@@ -110,6 +111,24 @@ public sealed class EfInventoryMergeStore(HaulScoutDbContext db) : IInventoryMer
         else
         {
             duplicate.InventoryItemId = target;
+        }
+    }
+
+    /// <summary>One change waits per item and account: the kept item's stays, and a duplicate's that clashes goes with it.</summary>
+    private async Task MoveListingTasksAsync(Guid organizationId, Guid source, Guid target, CancellationToken cancellationToken)
+    {
+        await db.ListingTasks.Where(entry => entry.OrganizationId == organizationId && (entry.InventoryItemId == source || entry.InventoryItemId == target)).LoadAsync(cancellationToken);
+        HashSet<Guid> waiting = [.. db.ListingTasks.Local.Where(entry => entry.InventoryItemId == target && entry.IsPending).Select(entry => entry.ChannelAccountId)];
+        foreach (ListingTask task in db.ListingTasks.Local.Where(entry => entry.InventoryItemId == source).ToList())
+        {
+            if (task.IsPending && !waiting.Add(task.ChannelAccountId))
+            {
+                db.ListingTasks.Remove(task);
+            }
+            else
+            {
+                task.InventoryItemId = target;
+            }
         }
     }
 

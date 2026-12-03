@@ -408,5 +408,7 @@ public enum ChannelListingStatus
     /// <summary>Sold on another channel — needs manual review/removal on this channel.</summary>
     PendingDelist,
     Delisted,
-    Error
+    Error,
+    /// <summary>Someone decided not to list the item here, so it is not a gap.</summary>
+    Excluded
 }

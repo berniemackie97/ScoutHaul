@@ -47,7 +47,8 @@ public sealed class ChannelDelistService(IChannelDelistStore store, ICurrentUser
                     listing.ExternalUrl,
                     listing.ListedPrice,
                     sale.Channel,
-                    sale.SoldAt);
+                    sale.SoldAt,
+                    listing.ChannelAccountId);
             })
             .ToArray();
     }
@@ -98,6 +99,7 @@ public sealed class ChannelDelistService(IChannelDelistStore store, ICurrentUser
             listing.ExternalUrl,
             listing.ListedPrice,
             null,
-            null));
+            null,
+            listing.ChannelAccountId));
     }
 }

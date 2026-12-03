@@ -55,6 +55,7 @@ export default async function InventoryDetailPage({
     { data: storeListing },
     { data: itemSales },
     { data: listingDifferences },
+    { data: channelCoverage },
   ] = await Promise.all([
     api.GET("/api/inventory/{id}", { params: { path: { id } } }),
     api.GET("/api/inventory/reference-data"),
@@ -64,6 +65,7 @@ export default async function InventoryDetailPage({
     api.GET("/api/store/listings/by-item/{inventoryItemId}", { params: { path: { inventoryItemId: id } } }),
     api.GET("/api/sales/by-item/{inventoryItemId}", { params: { path: { inventoryItemId: id } } }),
     api.GET("/api/inventory/{id}/listing-differences", { params: { path: { id } } }),
+    api.GET("/api/channel-coverage/items/{itemId}", { params: { path: { itemId: id } } }),
   ]);
   const tab = readItemTab(one(query.tab));
   // The sale that made this item sold — the newest one that still stands.
@@ -184,6 +186,7 @@ export default async function InventoryDetailPage({
             itemId={inventoryItem.id}
             accounts={(channelAccounts ?? []).filter((account) => account.isActive)}
             listings={channelListings ?? []}
+            coverage={channelCoverage}
           />
           <div className="space-y-6">
             <StorefrontCard itemId={inventoryItem.id} listing={storeListing} storeUrl={storeUrl} />

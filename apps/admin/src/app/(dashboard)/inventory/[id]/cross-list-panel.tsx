@@ -6,12 +6,14 @@ import { ExternalLink, Pencil, Plus, Radio, Trash2, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, formatCurrency } from "@overhaul/ui";
 import { upsertChannelListing, removeChannelListing, type ListingActionResult } from "./channel-listing-actions";
+import { ListingChange } from "@/features/coverage/listing-change";
+import type { CoverageCell, CoverageItem } from "@/features/coverage/coverage-model";
 import { NativeSelect } from "@/components/native-select";
 
 type Account = components["schemas"]["ChannelAccountDto"];
 type Listing = components["schemas"]["ChannelListingDto"];
 
-const STATUSES = ["NotListed", "Draft", "Active", "Sold", "PendingDelist", "Delisted", "Error"] as const;
+const STATUSES = ["NotListed", "Draft", "Active", "Sold", "PendingDelist", "Delisted", "Error", "Excluded"] as const;
 const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
   NotListed: "Not listed",
   Draft: "Draft",
@@ -20,6 +22,7 @@ const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
   PendingDelist: "Take down",
   Delisted: "Delisted",
   Error: "Needs review",
+  Excluded: "Not here",
 };
 
 const statusVariant = (status: string | undefined) => {
@@ -27,7 +30,7 @@ const statusVariant = (status: string | undefined) => {
   if (status === "Sold") return "info" as const;
   if (status === "Error") return "destructive" as const;
   if (status === "PendingDelist") return "warning" as const;
-  if (status === "Delisted") return "outline" as const;
+  if (status === "Delisted" || status === "Excluded") return "outline" as const;
   return "secondary" as const;
 };
 
@@ -35,7 +38,7 @@ function statusLabel(status: string | undefined) {
   return STATUSES.includes(status as (typeof STATUSES)[number]) ? STATUS_LABELS[status as (typeof STATUSES)[number]] : (status ?? "Unknown");
 }
 
-function Row({ itemId, account, listing }: { itemId: string; account: Account; listing?: Listing }) {
+function Row({ itemId, account, listing, cell, price }: { itemId: string; account: Account; listing?: Listing; cell?: CoverageCell; price: number }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<ListingActionResult | null>(null);
@@ -99,6 +102,7 @@ function Row({ itemId, account, listing }: { itemId: string; account: Account; l
           </button>
         </div>
       </div>
+      {cell && !editing && <ListingChange itemId={itemId} accountId={account.id ?? ""} channel={account.channel ?? ""} cell={cell} price={cell.price ?? price} />}
       {editing && (
         <form action={save} className="mt-3 space-y-2 rounded-lg border p-3">
           <div className="grid grid-cols-2 gap-2">
@@ -132,7 +136,7 @@ function Row({ itemId, account, listing }: { itemId: string; account: Account; l
   );
 }
 
-export function ChannelPresencePanel({ itemId, accounts, listings }: { itemId: string; accounts: Account[]; listings: Listing[] }) {
+export function ChannelPresencePanel({ itemId, accounts, listings, coverage }: { itemId: string; accounts: Account[]; listings: Listing[]; coverage?: CoverageItem | null }) {
   const byAccount = new Map(listings.map((listing) => [listing.channelAccountId, listing]));
   const activeCount = listings.filter((listing) => listing.status === "Active").length;
 
@@ -146,7 +150,7 @@ export function ChannelPresencePanel({ itemId, accounts, listings }: { itemId: s
           {accounts.length === 0 ? (
             <>No marketplace accounts yet. Add them on <a href="/channels" className="text-brand-700 hover:underline">Channels</a>.</>
           ) : (
-            <>Listed on {activeCount} of {accounts.length}. Listing and delisting happen on the marketplace; this records where it stands.</>
+            <>Listed on {activeCount} of {accounts.length}. Approve a change here and HaulScout Sync opens the form filled in; you submit it on the marketplace.</>
           )}
         </CardDescription>
       </CardHeader>
@@ -154,7 +158,7 @@ export function ChannelPresencePanel({ itemId, accounts, listings }: { itemId: s
         <CardContent>
           <ul className="divide-y">
             {accounts.map((account) => (
-              <Row key={account.id} itemId={itemId} account={account} listing={byAccount.get(account.id)} />
+              <Row key={account.id} itemId={itemId} account={account} listing={byAccount.get(account.id)} cell={coverage?.cells?.find((cell) => cell.channelAccountId === account.id)} price={coverage?.price ?? 0} />
             ))}
           </ul>
         </CardContent>

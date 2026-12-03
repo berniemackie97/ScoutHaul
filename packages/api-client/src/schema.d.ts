@@ -832,6 +832,273 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/channel-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    accountId?: string;
+                    search?: string;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ChannelCoverageDto"];
+                        "application/json": components["schemas"]["ChannelCoverageDto"];
+                        "text/json": components["schemas"]["ChannelCoverageDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/channel-coverage/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CoverageItemDto"];
+                        "application/json": components["schemas"]["CoverageItemDto"];
+                        "text/json": components["schemas"]["CoverageItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/channel-coverage/items/{itemId}/accounts/{accountId}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    itemId: string;
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CoverageCandidateDto"][];
+                        "application/json": components["schemas"]["CoverageCandidateDto"][];
+                        "text/json": components["schemas"]["CoverageCandidateDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/channel-coverage/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DecideCoverageRequest"];
+                    "text/json": components["schemas"]["DecideCoverageRequest"];
+                    "application/*+json": components["schemas"]["DecideCoverageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DecideCoverageResultDto"];
+                        "application/json": components["schemas"]["DecideCoverageResultDto"];
+                        "text/json": components["schemas"]["DecideCoverageResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listing-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"][];
+                        "application/json": components["schemas"]["ListingTaskDto"][];
+                        "text/json": components["schemas"]["ListingTaskDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ApproveListingTasksRequest"];
+                    "text/json": components["schemas"]["ApproveListingTasksRequest"];
+                    "application/*+json": components["schemas"]["ApproveListingTasksRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApproveListingTasksResultDto"];
+                        "application/json": components["schemas"]["ApproveListingTasksResultDto"];
+                        "text/json": components["schemas"]["ApproveListingTasksResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/listing-tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"];
+                        "application/json": components["schemas"]["ListingTaskDto"];
+                        "text/json": components["schemas"]["ListingTaskDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{itemId}/channel-listings": {
         parameters: {
             query?: never;
@@ -2787,6 +3054,214 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/listing-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"][];
+                        "application/json": components["schemas"]["ListingTaskDto"][];
+                        "text/json": components["schemas"]["ListingTaskDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/listing-tasks/{taskId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OpenListingTaskRequest"];
+                    "text/json": components["schemas"]["OpenListingTaskRequest"];
+                    "application/*+json": components["schemas"]["OpenListingTaskRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AgentListingTaskDto"];
+                        "application/json": components["schemas"]["AgentListingTaskDto"];
+                        "text/json": components["schemas"]["AgentListingTaskDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/listing-tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CompleteListingTaskRequest"];
+                    "text/json": components["schemas"]["CompleteListingTaskRequest"];
+                    "application/*+json": components["schemas"]["CompleteListingTaskRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"];
+                        "application/json": components["schemas"]["ListingTaskDto"];
+                        "text/json": components["schemas"]["ListingTaskDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/listing-tasks/{taskId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReleaseListingTaskRequest"];
+                    "text/json": components["schemas"]["ReleaseListingTaskRequest"];
+                    "application/*+json": components["schemas"]["ReleaseListingTaskRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"];
+                        "application/json": components["schemas"]["ListingTaskDto"];
+                        "text/json": components["schemas"]["ListingTaskDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/listing-tasks/{taskId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    taskId: string;
+                    photoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10545,6 +11020,12 @@ export interface components {
             marketplaces?: components["schemas"]["AgentMarketplaceReport"][] | null;
             operatingSystem?: string | null;
         };
+        AgentListingTaskDto: {
+            task?: components["schemas"]["ListingTaskDto"];
+            externalListingId?: string | null;
+            listingUrl?: string | null;
+            draft?: components["schemas"]["ListingDraftDto"];
+        };
         AgentLoopDto: {
             loop?: components["schemas"]["SyncLoopKind"];
             /** Format: int32 */
@@ -10686,6 +11167,23 @@ export interface components {
             estimate?: components["schemas"]["EstimateDto"];
             /** Format: uuid */
             inventoryItemId?: string | null;
+        };
+        ApproveListingTaskInput: {
+            /** Format: uuid */
+            inventoryItemId?: string;
+            /** Format: uuid */
+            channelAccountId?: string;
+            action?: components["schemas"]["ListingTaskAction"];
+            /** Format: double */
+            price?: number | null;
+            allowPossibleDuplicate?: boolean;
+        };
+        ApproveListingTasksRequest: {
+            tasks?: components["schemas"]["ApproveListingTaskInput"][] | null;
+        };
+        ApproveListingTasksResultDto: {
+            approved?: components["schemas"]["ListingTaskDto"][] | null;
+            refused?: components["schemas"]["CoverageRefusalDto"][] | null;
         };
         AssignTaskRequest: {
             /** Format: uuid */
@@ -10854,6 +11352,18 @@ export interface components {
             /** Format: int32 */
             activeListingCount?: number;
         };
+        ChannelCoverageDto: {
+            accounts?: components["schemas"]["CoverageAccountDto"][] | null;
+            items?: components["schemas"]["CoverageItemDto"][] | null;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
+        };
+        /** @enum {string} */
+        ChannelCoverageState: "Missing" | "Ended" | "Live" | "LiveOnSibling" | "PendingDelist" | "Excluded" | "Sold";
         ChannelFeeEstimateDto: {
             platform?: string | null;
             feeProfileId?: string | null;
@@ -10919,7 +11429,7 @@ export interface components {
             lastError?: string | null;
         };
         /** @enum {string} */
-        ChannelListingStatus: "NotListed" | "Draft" | "Active" | "Sold" | "PendingDelist" | "Delisted" | "Error";
+        ChannelListingStatus: "NotListed" | "Draft" | "Active" | "Sold" | "PendingDelist" | "Delisted" | "Error" | "Excluded";
         CompDto: {
             kind?: components["schemas"]["CompKind"];
             source?: string | null;
@@ -10960,6 +11470,9 @@ export interface components {
             coversTo?: string | null;
             completeSnapshot?: boolean;
         };
+        CompleteListingTaskRequest: {
+            listingUrl?: string | null;
+        };
         CompleteSourcingStopRequest: {
             force?: boolean;
         };
@@ -10990,6 +11503,64 @@ export interface components {
             count?: number;
             /** Format: double */
             amount?: number | null;
+        };
+        CoverageAccountDto: {
+            /** Format: uuid */
+            id?: string;
+            channel?: string | null;
+            displayName?: string | null;
+            canAssist?: boolean;
+            /** Format: int32 */
+            missingCount?: number;
+        };
+        CoverageCandidateDto: {
+            /** Format: uuid */
+            platformListingId?: string;
+            title?: string | null;
+            /** Format: double */
+            price?: number;
+            url?: string | null;
+            imageUrl?: string | null;
+            /** Format: int32 */
+            score?: number;
+        };
+        CoverageCellDto: {
+            /** Format: uuid */
+            channelAccountId?: string;
+            state?: components["schemas"]["ChannelCoverageState"];
+            /** Format: double */
+            price?: number | null;
+            url?: string | null;
+            /** Format: uuid */
+            taskId?: string | null;
+            taskAction?: components["schemas"]["ListingTaskAction"];
+            taskStatus?: components["schemas"]["ListingTaskStatus"];
+        };
+        /** @enum {string} */
+        CoverageDecision: "AlreadyListed" | "NotHere" | "AskAgain";
+        CoverageItemDto: {
+            /** Format: uuid */
+            id?: string;
+            title?: string | null;
+            thumbnailUrl?: string | null;
+            /** Format: double */
+            price?: number;
+            blockers?: string[] | null;
+            cells?: components["schemas"]["CoverageCellDto"][] | null;
+        };
+        CoverageRefusalDto: {
+            /** Format: uuid */
+            inventoryItemId?: string;
+            /** Format: uuid */
+            channelAccountId?: string;
+            reason?: string | null;
+            possibleDuplicate?: boolean;
+        };
+        CoverageTarget: {
+            /** Format: uuid */
+            inventoryItemId?: string;
+            /** Format: uuid */
+            channelAccountId?: string;
         };
         CreateBudgetRequest: {
             name?: string | null;
@@ -11158,6 +11729,18 @@ export interface components {
             unlistedInventoryCount?: number;
             /** Format: int32 */
             staleInventoryCount?: number;
+        };
+        DecideCoverageRequest: {
+            decision?: components["schemas"]["CoverageDecision"];
+            targets?: components["schemas"]["CoverageTarget"][] | null;
+            url?: string | null;
+            /** Format: double */
+            price?: number | null;
+        };
+        DecideCoverageResultDto: {
+            /** Format: int32 */
+            changed?: number;
+            refused?: components["schemas"]["CoverageRefusalDto"][] | null;
         };
         /** @enum {string} */
         DimensionUnit: "Inches" | "Centimeters";
@@ -11835,6 +12418,18 @@ export interface components {
             incoming?: string | null;
             raw?: string | null;
         };
+        ListingDraftDto: {
+            title?: string | null;
+            description?: string | null;
+            /** Format: double */
+            price?: number | null;
+            brand?: string | null;
+            category?: string | null;
+            condition?: string | null;
+            size?: string | null;
+            colors?: string[] | null;
+            photoIds?: string[] | null;
+        };
         ListingDto: {
             /** Format: uuid */
             id?: string;
@@ -11885,6 +12480,30 @@ export interface components {
         ListingReadiness: "Optional" | "Recommended" | "Required";
         /** @enum {string} */
         ListingStatus: "Draft" | "Active" | "Ended" | "Sold" | "Cancelled";
+        /** @enum {string} */
+        ListingTaskAction: "Post" | "Update" | "Delist";
+        ListingTaskDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            inventoryItemId?: string;
+            itemTitle?: string | null;
+            /** Format: uuid */
+            channelAccountId?: string;
+            accountName?: string | null;
+            channel?: string | null;
+            action?: components["schemas"]["ListingTaskAction"];
+            status?: components["schemas"]["ListingTaskStatus"];
+            /** Format: double */
+            price?: number | null;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** Format: date-time */
+            openedAt?: string | null;
+            message?: string | null;
+        };
+        /** @enum {string} */
+        ListingTaskStatus: "Approved" | "Open" | "Done" | "Cancelled";
         MarketObservationDto: {
             /** Format: uuid */
             id?: string;
@@ -12006,6 +12625,9 @@ export interface components {
             allocationWeight?: number | null;
             storageLocation?: string | null;
             notes?: string | null;
+        };
+        OpenListingTaskRequest: {
+            signedInAs?: string | null;
         };
         OpenReturnRequest: {
             reason?: string | null;
@@ -12301,6 +12923,8 @@ export interface components {
             soldOnChannel?: string | null;
             /** Format: date-time */
             soldAt?: string | null;
+            /** Format: uuid */
+            channelAccountId?: string;
         };
         PermissionCatalogDto: {
             permissions?: string[] | null;
@@ -12746,6 +13370,9 @@ export interface components {
         RefundType: "Partial" | "Full";
         RejectReturnRequest: {
             reason?: string | null;
+        };
+        ReleaseListingTaskRequest: {
+            message?: string | null;
         };
         RenameSyncAgentRequest: {
             name?: string | null;
@@ -14726,6 +15353,7 @@ export interface components {
             entityId?: string | null;
             externalUrl?: string | null;
             platform?: string | null;
+            listingTarget?: components["schemas"]["CoverageTarget"];
         };
         /** @enum {string} */
         WorkTaskStatus: "Open" | "InProgress" | "Blocked" | "Completed" | "Cancelled";

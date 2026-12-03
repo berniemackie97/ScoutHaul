@@ -27,6 +27,8 @@ public sealed class WorkInboxService(
     IPlatformOrderStore platformOrders,
     ChannelDelistService delisting,
     SoldListingService soldListings,
+    ChannelCoverageService coverage,
+    ListingTaskService listingTasks,
     SyncIssueService syncIssues,
     IWorkSnoozeStore snoozes,
     IListingMatchStore listings,
@@ -116,7 +118,11 @@ public sealed class WorkInboxService(
                 Type: "issue",
                 Platform: group.Platform)));
 
-            tasks.AddRange((await delisting.ListAsync(cancellationToken)).Select(delist => new WorkTaskDto(
+            IReadOnlyList<ListingTaskDto> approved = await listingTasks.ListPendingAsync(cancellationToken);
+            HashSet<(Guid, string)> comingDown = [.. approved
+                .Where(task => task.Action == ListingTaskAction.Delist)
+                .Select(task => (task.InventoryItemId, task.Channel))];
+            tasks.AddRange((await delisting.ListAsync(cancellationToken)).Where(delist => !comingDown.Contains((delist.InventoryItemId, delist.Channel))).Select(delist => new WorkTaskDto(
                 $"delist:{delist.ChannelListingId}",
                 FollowUp,
                 "Pending delist",
@@ -132,7 +138,43 @@ public sealed class WorkInboxService(
                 Type: "delist",
                 EntityId: delist.ChannelListingId,
                 ExternalUrl: delist.ExternalUrl,
-                Platform: delist.Channel)));
+                Platform: delist.Channel,
+                ListingTarget: ListingPlatforms.Find(delist.Channel) is null ? null : new CoverageTarget(delist.InventoryItemId, delist.ChannelAccountId))));
+
+            tasks.AddRange(approved.Select(task => new WorkTaskDto(
+                $"listing-task:{task.Id}",
+                task.Action == ListingTaskAction.Delist ? FollowUp : List,
+                "Approved listing change",
+                $"{ListingVerb(task.Action)} {task.Channel} — {task.ItemTitle}",
+                Text.TrimToNull(string.Join(" · ", new[] { task.Price?.ToString("C"), task.Message }.Where(part => part is not null))),
+                "Approved. HaulScout Sync opens the form filled in; you check it and submit it.",
+                "Open listings",
+                "/channels/coverage",
+                task.ApprovedAt,
+                null,
+                false,
+                [],
+                Type: "listing-task",
+                EntityId: task.Id,
+                Platform: task.Channel)));
+
+            tasks.AddRange((await coverage.SummaryAsync(cancellationToken)).Select(account => new WorkTaskDto(
+                $"coverage:{account.Id}",
+                List,
+                "Not listed everywhere",
+                $"Not on {account.DisplayName} — {account.MissingCount} {(account.MissingCount == 1 ? "item" : "items")}",
+                "On sale elsewhere, not here.",
+                "Every marketplace an item is missing from is buyers who never see it. Post it, mark it already listed, or say it does not belong there.",
+                "Review",
+                $"/channels/coverage?account={account.Id}",
+                null,
+                null,
+                false,
+                [],
+                account.MissingCount,
+                Type: "coverage",
+                EntityId: account.Id,
+                Platform: account.Channel)));
         }
 
         if (canFinance)
@@ -273,7 +315,7 @@ public sealed class WorkInboxService(
         WorkLaneDto[] lanes =
         [
             Lane(Reconcile, "Reconcile", "Marketplace facts not yet in your books", open),
-            Lane(List, "List", "Ready items not yet listed", open),
+            Lane(List, "List", "Ready items, and items not on every marketplace", open),
             Lane(Pack, "Pack", "Paid, not packed", open),
             Lane(Ship, "Ship", "Packed, not handed to a carrier", open),
             Lane(FollowUp, "Follow up", "Delists, offers, problems, unpaid orders, sync issues", open),
@@ -403,6 +445,13 @@ public sealed class WorkInboxService(
 
         return $"/inventory/{sold.InventoryItemId}?{string.Join("&", query)}";
     }
+
+    private static string ListingVerb(ListingTaskAction action) => action switch
+    {
+        ListingTaskAction.Post => "Post to",
+        ListingTaskAction.Update => "Update on",
+        _ => "Take down from",
+    };
 
     private static bool Late(DateTimeOffset? since, TimeSpan within, DateTimeOffset now) => since is not null && now - since > within;
 

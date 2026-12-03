@@ -59,6 +59,8 @@ public sealed class WorkInboxServiceTests
             new EfPlatformOrderStore(db, assembler),
             new ChannelDelistService(new EfChannelDelistStore(db), user, clock),
             new SoldListingService(new EfSoldListingStore(db), user, clock),
+            new ChannelCoverageService(new EfChannelCoverageStore(db), new ListingRecorder(new EfChannelCoverageStore(db)), user, clock),
+            new ListingTaskService(new EfChannelCoverageStore(db), user, clock),
             new SyncIssueService(new EfSyncIssueStore(db), null!, user, clock),
             new EfWorkSnoozeStore(db),
             new EfListingMatchStore(db),

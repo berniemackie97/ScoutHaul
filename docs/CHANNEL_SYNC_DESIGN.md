@@ -209,6 +209,31 @@ Writes are commands, never side effects of a scan:
 - **Only certain matches auto-delist** — the listing is linked to the sold item by id through a
   settled match. Anything less becomes *Needs action* for a human, whatever the setting.
 
+*As built (2026-12):* commands are **listing tasks** (`ListingTask`: Post, Update, Delist), and no task is
+ever executed by software alone. This replaces the auto-delist settings above, which were never built.
+
+- The operator approves a task in the portal (Channels → Where items are listed, the item page, or Work).
+- A paired browser opens it on request, in a visible tab, and fills in what the form takes. The **person**
+  presses the marketplace's button, then confirms in the panel on the page. Nothing in the extension clicks
+  or submits; `listing.test.ts` guards this.
+- One pending task per item and account (a filtered unique index); a browser holds an open task for two
+  hours; every step re-checks permission, account binding, the kill switch and whether the item still sells.
+- Coverage (`ChannelCoverageService`) is derived, never stored: an item on sale and not live on an active
+  account is a gap, unless it is live on another account of that marketplace or marked *Not here*.
+- A Post is refused when an unmatched listing on that marketplace scores as a strong match, unless the
+  operator insists.
+
+| Marketplace | Filled in | Left to the person |
+|---|---|---|
+| Poshmark, Vinted | photos, title, description, price | category, size, condition, brand, color |
+| Depop | photos, description, price | category, condition, brand, color, shipping |
+| eBay | photos, title, price, once its form opens | match, description, specifics, policies |
+| Mercari | nothing yet | everything, copied from the panel |
+
+**Mercari** takes postings, matching and fees, but has no sync adapter: its form and listing pages can only
+be read from an account it has verified to sell. Until then its listings are recorded by the person.
+Vinted's edit address follows its public pattern and has not been seen live.
+
 ### 4.6 Safety governor (in the agent, configured from the server)
 
 - Per-platform minimum intervals with random jitter, request-rate caps and daily caps.
@@ -233,7 +258,7 @@ Writes are commands, never side effects of a scan:
 - A server-side **kill switch** per platform and per adapter version — a marketplace changes its
   site, we switch the adapter off remotely until it is fixed.
 - **Never** engagement automation (sharing, following, bumping, offers). Reads only your own
-  account's data. Listing *creation* stays human-reviewed prefill, as today.
+  account's data. Listing changes are prefilled and submitted by a person (§4.5).
 
 ### 4.7 Server side (mostly from revision 1, unchanged)
 

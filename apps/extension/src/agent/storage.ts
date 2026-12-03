@@ -1,6 +1,7 @@
 import { storage } from "wxt/utils/storage";
 import { initialGovernorState, type GovernorState } from "./governor";
-import type { Heartbeat } from "./types";
+import type { FillReport } from "../listing/fill";
+import type { Heartbeat, ListingDraft, ListingTask } from "./types";
 
 /**
  * Everything the agent keeps, in this browser only (`storage.local`, never synced to other browsers).
@@ -116,6 +117,27 @@ export const portalItem = storage.defineItem<string | null>("local:portal", { fa
  * that owned those tabs — a background restarted mid-session uses it to close what it left open.
  */
 export const syncTabsItem = storage.defineItem<Record<string, number>>("session:syncTabs", { fallback: {} });
+
+/** An approved listing change open in a tab. `report` is null until the form has been filled in. */
+export interface Assist {
+  task: ListingTask;
+  draft: ListingDraft;
+  report: FillReport | null;
+}
+
+/** By tab. Session storage, like the tabs themselves; a task left behind lets go on the server. */
+export const assistsItem = storage.defineItem<Record<number, Assist>>("session:assists", { fallback: {} });
+
+let assistWrites: Promise<unknown> = Promise.resolve();
+
+export function updateAssists(change: (assists: Record<number, Assist>) => Record<number, Assist>): Promise<void> {
+  const write = assistWrites.then(async () => assistsItem.setValue(change(await assistsItem.getValue())));
+  assistWrites = write.catch(() => undefined);
+  return write;
+}
+
+/** Approved changes waiting, as last listed. */
+export const listingTasksItem = storage.defineItem<ListingTask[]>("local:listingTasks", { fallback: [] });
 
 /** The key a scan of one loop on one account is known by. */
 export function workKey(channelAccountId: string, loop: string): string {

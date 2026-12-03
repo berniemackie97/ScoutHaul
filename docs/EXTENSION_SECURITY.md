@@ -7,7 +7,9 @@ The browser extension reads seller pages in the operator’s authenticated marke
 | Boundary | Asset | Enforcement |
 | --- | --- | --- |
 | Popup → background | Pairing code, account selection, manual scan | Extension-origin sender check plus runtime command validation; only known popup actions and bounded parameters are accepted |
-| Admin portal → content script → background | Connected status and wake signal | Build-time portal origin matching, window message origin/source checks and background sender check; status/wake only |
+| Admin portal → content script → background | Connected status and wake signal | Build-time portal origin matching, window message origin/source checks and background sender check; status, wake, and opening an already-approved listing task by id, which the server authorizes again |
+| Panel on a marketplace tab → background | Confirming a listing task | Closed shadow root, trusted clicks only; the task comes from the sender tab, never from the message; a listing address is taken from the tab and re-checked against the marketplace’s domain on both sides |
+| Extension → marketplace form | Item text and photos | Only on a marketplace’s own https pages, only for a task this browser holds; sets field values and never clicks or submits |
 | Marketplace tab → extension | Seller session, order details, listing HTML and embedded JSON | Optional host access, platform parsing, agent governor and transport destination checks; source URLs are never authority to navigate arbitrarily |
 | Extension → ScoutHaul API | Device token, orders and buyer information | HTTPS API origin fixed at build time, device-token authentication and organization membership checked by the API |
 | Browser local storage | Device token and scan progress | `storage.local` rather than `storage.sync`; token never sent through portal bridge or popup messages |
@@ -18,7 +20,7 @@ The browser extension reads seller pages in the operator’s authenticated marke
 - `alarms`: background heartbeat without a permanently running process.
 - `scripting`: read selected seller pages and the marketplace’s own read-only endpoints inside marketplace tabs.
 - `cookies`: marketplace session checks through `browser.cookies.get` for a known adapter home and cookie name. Cookie values are not sent through bridge messages.
-- Optional `https://*.ebay.com/*`, `https://*.vinted.com/*`, `https://*.poshmark.com/*`, `https://*.depop.com/*`: explicitly granted seller-site access, not universal browsing permission.
+- Optional `https://*.ebay.com/*`, `https://*.vinted.com/*`, `https://*.poshmark.com/*`, `https://*.depop.com/*`, `https://*.mercari.com/*`: explicitly granted seller-site access, not universal browsing permission.
 
 The transport only navigates to the adapter’s configured HTTPS home origin. Reads requested from that origin are constrained to that origin, except eBay’s listing-description document on a verified `ebaydesc.com` hostname. Imported iframe addresses must not expand that allow-list. A hostile host suffix, credentials in the URL, HTTP URL, and relative URL are refused before script execution. Browsers may follow redirects inside a page request; redirected content is not a reason to widen the initial allow-list.
 
@@ -37,5 +39,7 @@ Attacker-controlled inputs include imported listing HTML, marketplace responses,
 - A failed remote revoke cannot silently discard a still-valid local credential.
 - Error messages and logs do not leak raw request payloads or extension credentials.
 - Host permissions are granted for seller sites only, and sales scans remain read-only.
+- No extension code presses a button or submits a form on a marketplace.
+- Item photos are served to a browser only while it holds the open Post task for that item.
 
 Regression coverage lives in `src/agent/messages.test.ts`, `src/agent/transport.test.ts`, `src/agent/agent.test.ts` and `src/adapters/ebay/specifics.test.ts`. Live Firefox and Chromium permission prompts, token rotation/expiry with a staging API, hostile DOM fixtures for every marketplace and CI execution must still be verified before #287 can close. This document is a source audit and threat model, not evidence of live-browser certification.
