@@ -28,6 +28,7 @@ out/
 .turbo/
 .vercel
 coverage/
+!apps/*/src/**/coverage/
 test-results/
 playwright-report/
 .playwright-cli/

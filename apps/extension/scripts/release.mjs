@@ -27,18 +27,22 @@ if (!firefoxOnly) {
   run(['wxt', 'build', '-b', 'chrome']);
 }
 
-rmSync(dist, { recursive: true, force: true });
+// Only what this script makes is replaced: a Chrome signing key kept in dist/ cannot be made again.
+const publish = (browser) => {
+  rmSync(join(dist, browser), { recursive: true, force: true });
+  cpSync(join(output, `${browser}-mv3`), join(dist, browser), { recursive: true });
+};
 mkdirSync(dist, { recursive: true });
-cpSync(join(output, 'firefox-mv3'), join(dist, 'firefox'), { recursive: true });
+publish('firefox');
 if (!firefoxOnly) {
-  cpSync(join(output, 'chrome-mv3'), join(dist, 'chrome'), { recursive: true });
+  publish('chrome');
 }
 
 // An .xpi is a zip; Firefox takes either when loading a temporary add-on, and only the signed kind
 // when installing one for keeps.
-const zipped = readdirSync(output).find((file) => file.endsWith('-firefox.zip'));
+const zipped = readdirSync(output).find((file) => file.endsWith(`-${version}-firefox.zip`));
 if (!zipped) {
-  console.error('✖ wxt zip produced no Firefox archive.');
+  console.error(`✖ wxt zip produced no Firefox archive for ${version}.`);
   process.exit(1);
 }
 
