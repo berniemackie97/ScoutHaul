@@ -12,6 +12,7 @@ import {
   governorItem,
   heartbeatItem,
   lastRunsItem,
+  listingTasksItem,
   pairingItem,
   portalItem,
   queuedItem,
@@ -23,7 +24,8 @@ import {
   type RunningWork,
   type StoredPairing,
 } from "../agent/storage";
-import type { AgentAccount, LoopKind } from "../agent/types";
+import { formFor } from "../listing/forms";
+import type { AgentAccount, ListingTask, LoopKind } from "../agent/types";
 import { ask, useAccess, useNow, useStored } from "./hooks";
 import { ago, clock, headline, liveRunning, loopRow, marketplaceStatus, scanBlocker, type Headline, type MarketplaceStatus } from "./model";
 
@@ -125,6 +127,7 @@ function Connected({ pairing, home }: { pairing: StoredPairing; home: string | n
   const lastRuns = useStored(lastRunsItem);
   const connection = useStored(connectionItem);
   const activity = useStored(activityItem);
+  const listingTasks = useStored(listingTasksItem);
   const access = useAccess();
   const now = useNow();
   const running = liveRunning(storedRunning, alive, now.getTime());
@@ -179,6 +182,17 @@ function Connected({ pairing, home }: { pairing: StoredPairing; home: string | n
 
       <HeadlineBar headline={top} />
       {error ? <p className="section error">{error}</p> : null}
+
+      {listingTasks && listingTasks.length > 0 ? (
+        <section className="section">
+          <h2>Approved listings</h2>
+          <p className="muted">Each opens filled in. You check it and submit it.</p>
+          {listingTasks.slice(0, 20).map((task) => (
+            <ApprovedListing key={task.id} task={task} send={send} />
+          ))}
+          {listingTasks.length > 20 ? <p className="muted">{listingTasks.length - 20} more in HaulScout.</p> : null}
+        </section>
+      ) : null}
 
       {marketplaces.length > 0 ? (
         <section className="section">
@@ -265,6 +279,39 @@ function HeadlineBar({ headline: line }: { headline: Headline }) {
   );
 }
 
+const actionNames = { Post: "Post to", Update: "Update on", Delist: "Take down from" } as const;
+
+function ApprovedListing({ task, send }: { task: ListingTask; send: Send }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const form = formFor(task.channel);
+
+  const open = () => {
+    if (!form) {
+      setProblem(`This build cannot open ${task.channel} yet.`);
+      return;
+    }
+
+    // Asked from the click itself; a browser that already allows it answers at once.
+    browser.permissions.request({ origins: form.origins }).then(
+      (granted) => (granted ? void send({ type: "listing-start", taskId: task.id! }) : setProblem(`Access to ${form.platform} was not allowed.`)),
+      () => setProblem(`This build cannot ask for access to ${form.platform}. Install the latest build.`),
+    );
+  };
+
+  return (
+    <div className="card">
+      <p className="card-title">
+        {actionNames[task.action!]} {task.channel}
+      </p>
+      <p className="card-sub">{task.itemTitle}</p>
+      {problem ? <p className="error">{problem}</p> : null}
+      <button className="button button-small" type="button" onClick={open}>
+        {task.status === "Open" ? "Go to it" : "Open"}
+      </button>
+    </div>
+  );
+}
+
 function Marketplace(props: { adapter: MarketplaceAdapter; status: MarketplaceStatus; now: Date; send: Send }) {
   const { adapter, status, now, send } = props;
   const [accessProblem, setAccessProblem] = useState<string | null>(null);
@@ -286,8 +333,8 @@ function Marketplace(props: { adapter: MarketplaceAdapter; status: MarketplaceSt
       body = (
         <>
           <p className="muted">
-            HaulScout Sync needs your permission to read your {adapter.platform} seller pages in this browser. It only reads — it never changes
-            anything on {adapter.platform}.
+            HaulScout Sync needs your permission to read your {adapter.platform} seller pages in this browser. It reads
+            your account, and fills in a listing form only for a change you approved. You press the button; it never submits anything.
           </p>
           <button className="button button-primary" onClick={askForAccess}>
             Allow access to {adapter.platform}

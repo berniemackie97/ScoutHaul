@@ -77,6 +77,7 @@ public sealed class HaulScoutDbContext(
     public DbSet<OrgReferenceOverride> OrgReferenceOverrides => Set<OrgReferenceOverride>();
     public DbSet<PlatformOrder> PlatformOrders => Set<PlatformOrder>();
     public DbSet<PlatformListing> PlatformListings => Set<PlatformListing>();
+    public DbSet<ListingTask> ListingTasks => Set<ListingTask>();
     public DbSet<WorkSnooze> WorkSnoozes => Set<WorkSnooze>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<SyncRunIssue> SyncRunIssues => Set<SyncRunIssue>();
@@ -1058,6 +1059,23 @@ public sealed class HaulScoutDbContext(
             entity.Property(item => item.Message).HasMaxLength(500);
             entity.HasIndex(item => new { item.OrganizationId, item.Status });
             entity.HasIndex(item => new { item.ChannelAccountId, item.Loop, item.Status });
+            entity.HasOne(item => item.ChannelAccount).WithMany().HasForeignKey(item => item.ChannelAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListingTask>(entity =>
+        {
+            entity.ToTable("ListingTasks");
+            entity.Property(item => item.Action).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.Message).HasMaxLength(500);
+            entity.Property(item => item.Version).IsConcurrencyToken();
+            ConfigureMoney(entity.Property(item => item.Price));
+            entity.HasIndex(item => new { item.OrganizationId, item.Status });
+            // One change at a time per item and account.
+            entity.HasIndex(item => new { item.OrganizationId, item.InventoryItemId, item.ChannelAccountId })
+                .IsUnique()
+                .HasFilter("\"Status\" IN ('Approved', 'Open')");
+            entity.HasOne(item => item.InventoryItem).WithMany().HasForeignKey(item => item.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(item => item.ChannelAccount).WithMany().HasForeignKey(item => item.ChannelAccountId).OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -46,7 +46,8 @@ public sealed class EfInventoryStore(HaulScoutDbContext db, TimeProvider? clock 
             .Where(listing => listing.OrganizationId == organizationId
                 && ids.Contains(listing.InventoryItemId)
                 && listing.Status != ChannelListingStatus.NotListed
-                && listing.Status != ChannelListingStatus.Delisted)
+                && listing.Status != ChannelListingStatus.Delisted
+                && listing.Status != ChannelListingStatus.Excluded)
             .Select(listing => new { listing.InventoryItemId, Platform = listing.ChannelAccount!.Channel, listing.Status, listing.ListedPrice, listing.ExternalUrl })
             .ToListAsync(cancellationToken);
         var sales = await db.Sales

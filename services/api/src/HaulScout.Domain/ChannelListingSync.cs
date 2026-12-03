@@ -46,7 +46,7 @@ public static class ChannelListingSync
         switch (listing.Status)
         {
             case PlatformListingStatus.Active:
-                if (channel.Status is ChannelListingStatus.Draft or ChannelListingStatus.Delisted or ChannelListingStatus.NotListed or ChannelListingStatus.Error)
+                if (channel.Status is ChannelListingStatus.Draft or ChannelListingStatus.Delisted or ChannelListingStatus.NotListed or ChannelListingStatus.Error or ChannelListingStatus.Excluded)
                 {
                     channel.Status = ChannelListingStatus.Active;
                 }

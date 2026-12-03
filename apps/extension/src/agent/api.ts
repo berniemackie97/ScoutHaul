@@ -6,7 +6,9 @@ import type {
   HeartbeatRequest,
   IngestListing,
   IngestOrder,
+  ListingTask,
   LoopKind,
+  OpenedListingTask,
   FailureKind,
   Pairing,
   RunIssue,
@@ -87,6 +89,33 @@ export function createAgentApi(getToken: () => Promise<string | null>) {
     /** Work that could not start — nothing read, no run opened — so a scan someone asked for says why. */
     reportWorkFailure: (body: { channelAccountId: string; loop: LoopKind; kind: FailureKind; message?: string | null; scanRequestId?: string | null }) =>
       unwrap(client.POST("/api/sync/agent/work-failures", { body })),
+
+    listingTasks: () => unwrap<ListingTask[]>(client.GET("/api/sync/agent/listing-tasks", {})),
+
+    openListingTask: (taskId: string, signedInAs: string | null) =>
+      unwrap<OpenedListingTask>(client.POST("/api/sync/agent/listing-tasks/{taskId}/open", { params: { path: { taskId } }, body: { signedInAs } })),
+
+    completeListingTask: (taskId: string, listingUrl: string | null) =>
+      unwrap<ListingTask>(client.POST("/api/sync/agent/listing-tasks/{taskId}/complete", { params: { path: { taskId } }, body: { listingUrl } })),
+
+    releaseListingTask: (taskId: string, message: string | null) =>
+      unwrap<ListingTask>(client.POST("/api/sync/agent/listing-tasks/{taskId}/release", { params: { path: { taskId } }, body: { message } })),
+
+    listingPhoto: async (taskId: string, photoId: string): Promise<{ type: string; base64: string }> => {
+      const path = `/api/sync/agent/listing-tasks/${encodeURIComponent(taskId)}/photos/${encodeURIComponent(photoId)}`;
+      const response = await fetch(`${apiOrigin}${path}`, { headers: { Authorization: `Bearer ${(await getToken()) ?? ""}` } });
+      const type = response.headers.get("content-type")?.split(";")[0] ?? "";
+      if (!response.ok || !type.startsWith("image/")) {
+        throw new ApiError(response.status, undefined, "The photo could not be read.");
+      }
+
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      let binary = "";
+      for (let start = 0; start < bytes.length; start += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+      }
+      return { type, base64: btoa(binary) };
+    },
 
     disconnect: () => unwrap(client.POST("/api/sync/agent/disconnect", {})),
   };

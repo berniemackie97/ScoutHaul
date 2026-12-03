@@ -48,7 +48,7 @@ export const navGroups: NavGroup[] = [
       { name: "Orders", href: "/orders", icon: ShoppingCart, keywords: ["sales", "sold", "ship", "pack", "fulfil"], requires: needs(permission.orders) },
       { name: "Offers", href: "/offers", icon: Handshake, keywords: ["bids", "best offer", "negotiate"], requires: needs(permission.orders) },
       { name: "Customers", href: "/customers", icon: Users, keywords: ["buyers", "people", "contacts"], requires: needs(permission.orders) },
-      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "cross-list", "listings"], requires: needs(permission.listings) },
+      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "cross-list", "crosspost", "listings", "coverage", "mercari"], requires: needs(permission.listings) },
     ],
   },
   {
@@ -82,6 +82,7 @@ export const navGroups: NavGroup[] = [
 
 /** Pages beneath an entry whose API asks for more, or other, than the entry's own. */
 export const subPages: { name: string; href: string; requires: Requirement }[] = [
+  { name: "Where items are listed", href: "/channels/coverage", requires: needs(permission.listings) },
   // Recording a sale is gated on listings by its controller and on money by the action itself.
   { name: "Record a sale", href: "/orders/new", requires: needs(permission.listings, permission.finance) },
   { name: "Record a bundled sale", href: "/orders/bundled", requires: needs(permission.listings, permission.finance) },

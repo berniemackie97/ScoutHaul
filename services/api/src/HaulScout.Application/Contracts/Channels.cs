@@ -67,7 +67,8 @@ public sealed record PendingDelistDto(
     string? ExternalUrl,
     decimal? ListedPrice,
     string? SoldOnChannel,
-    DateTimeOffset? SoldAt);
+    DateTimeOffset? SoldAt,
+    Guid ChannelAccountId);
 
 /// <summary>A listing that sold while the books show its item unsold, with what a scan knows about the sale.</summary>
 public sealed record SoldNotRecordedDto(

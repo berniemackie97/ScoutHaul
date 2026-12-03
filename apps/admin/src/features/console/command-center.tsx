@@ -8,6 +8,7 @@ import {
   CircleDollarSign,
   Inbox,
   Minus,
+  Radio,
   Receipt,
   TrendingUp,
   Wallet,
@@ -42,6 +43,7 @@ export function CommandCenter({ overview, work, operator }: { overview: Operator
       </header>
 
       {work ? <WorkSummary work={work} /> : null}
+      {work ? <ListingGaps work={work} /> : null}
 
       {overview.money || overview.inventory ? (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -100,6 +102,41 @@ function WorkSummary({ work }: { work: WorkInbox }) {
           })}
         </div>
       )}
+    </section>
+  );
+}
+
+/** The List lane's gaps, by account: what is on sale elsewhere and not there. */
+function ListingGaps({ work }: { work: WorkInbox }) {
+  const tasks = (work.lanes ?? []).flatMap((lane) => lane.tasks ?? []);
+  const gaps = tasks.filter((task) => task.type === "coverage");
+  const approved = tasks.filter((task) => task.type === "listing-task").length;
+  if (gaps.length === 0 && approved === 0) return null;
+
+  return (
+    <section aria-labelledby="gaps-heading" className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="gaps-heading" className="flex items-center gap-2 text-base font-semibold">
+          <Radio className="text-muted-foreground h-4 w-4" aria-hidden /> Listed in one place, not another
+        </h2>
+        <Link href="/channels/coverage" className="text-copper inline-flex items-center gap-1 text-sm font-medium hover:underline">
+          Review all <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      </div>
+      <Card className="divide-y">
+        {approved > 0 && (
+          <Link href="/channels/coverage" className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm">
+            <span className="font-medium">Approved, waiting for you to finish on the marketplace</span>
+            <span className="font-semibold tabular-nums">{approved}</span>
+          </Link>
+        )}
+        {gaps.map((task) => (
+          <Link key={task.key} href={task.actionHref ?? "/channels/coverage"} className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm">
+            <span className="truncate">{task.title}</span>
+            <span className="text-copper shrink-0 text-xs font-medium">Review</span>
+          </Link>
+        ))}
+      </Card>
     </section>
   );
 }

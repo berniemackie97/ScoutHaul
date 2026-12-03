@@ -62,6 +62,10 @@ public static class DependencyInjection
         services.AddScoped<PlatformOrderIngestionService>();
         services.AddScoped<PlatformOrderCancellationService>();
         services.AddScoped<ChannelDelistService>();
+        services.AddScoped<ChannelCoverageService>();
+        services.AddScoped<ListingRecorder>();
+        services.AddScoped<ListingTaskService>();
+        services.AddScoped<ListingTaskAgentService>();
         services.AddScoped<SoldListingService>();
         services.AddScoped<PlatformOrderWorkflowService>();
         services.AddScoped<PlatformOrderAutoMatchService>();
