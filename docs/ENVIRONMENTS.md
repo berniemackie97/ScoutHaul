@@ -32,6 +32,19 @@ Required live events:
 
 The storefront does not need a Stripe publishable key because checkout uses Stripe-hosted Checkout Sessions.
 
+## Keeping Railway inside the Hobby plan
+
+Three environments each run an API and a Postgres. Only production needs to stay awake.
+
+- **development** and **test**: turn on Serverless (app sleeping) for both the API and Postgres, and set
+  `Database__ConnectionIdleLifetimeSeconds=30` on the API so idle pooled connections close and the service can sleep.
+  The first request after a sleep can be slow or return a 502 once.
+- **production**: stays always-on. Railway bills memory, not requests, so the API is tuned for a small idle footprint:
+  workstation GC (csproj), ReadyToRun images (Dockerfile), Swagger only in Development, and
+  compressed JSON responses. Benchmarked against the previous build at equal or better latency.
+- The listing photo worker idles when nothing is owed. A save to a listing or an organization wakes it; otherwise it
+  checks again every `Sync__Photos__IdleIntervalSeconds` (default 1800).
+
 ## Photo storage
 
 Photo images are kept in the database until an object storage bucket is configured, and in the bucket after that.

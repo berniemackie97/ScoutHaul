@@ -8,9 +8,9 @@ Inventory photos may include private operator, customer-owned, consignment or st
 | --- | --- | --- | --- |
 | `GET /api/inventory/{itemId}/photos/{photoId}/thumbnail` | Operator | Authenticated `ManageInventory` permission and exact organization/item/photo match | No-store |
 | `GET /api/inventory/{itemId}/photos/{photoId}/original` | Operator | Same | No-store |
-| `GET /api/storefront/photos/{photoId}` | Shopper | Photo belongs to an item with a public storefront listing in the same organization and an enabled store domain | No-store |
+| `GET /api/storefront/photos/{photoId}` | Shopper | Photo belongs to an item with a public storefront listing in the same organization and an enabled store domain | `public, no-cache` + ETag |
 
-The public route is independent of the operator inventory route. It does not authorize unlisted items, and access is recalculated on every request instead of caching published images as immutable. Active, reserved and sold product detail pages remain public per the existing catalog contract; draft/archived listings do not expose photos.
+The public route is independent of the operator inventory route. It does not authorize unlisted items, and access is recalculated on every request instead of caching published images as immutable. A browser may keep a copy but must revalidate it on every use: while the photo is still public the API answers 304 without reading the image, and once the listing is revoked the revalidation gets a 404. Active, reserved and sold product detail pages remain public per the existing catalog contract; draft/archived listings do not expose photos.
 
 ## Operator surfaces
 

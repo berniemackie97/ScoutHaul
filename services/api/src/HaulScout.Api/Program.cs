@@ -1,7 +1,9 @@
 using HaulScout.Api.Controllers;
 using HaulScout.Infrastructure.Orders;
 using HaulScout.Infrastructure.Storefront;
+using System.IO.Compression;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.ResponseCompression;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -39,8 +41,12 @@ builder.Services
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // ── Swagger / Health / Problem Details ───────────────────────────
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen();
+}
+
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
@@ -73,6 +79,17 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .Build();
 });
+
+// ── Response Compression ─────────────────────────────────────────
+// JSON compresses ~6x; images are already compressed and keep their default exclusion.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 
 // ── Rate Limiting ────────────────────────────────────────────────
 builder.Services.AddRateLimiter(options =>
@@ -203,6 +220,7 @@ else
 }
 
 // ── Middleware Pipeline ──────────────────────────────────────────
+app.UseResponseCompression();
 app.UseRateLimiter();
 app.UseCors("Default");
 app.Use(async (context, next) =>

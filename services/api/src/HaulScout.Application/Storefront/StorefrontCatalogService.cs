@@ -93,7 +93,11 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
             .Select((entry, index) => new StoreCategoryDto(Guid.Empty, entry.Name, Slugify(entry.Name), null, null, index, true))
             .ToList();
 
-    public async Task<PhotoBytes?> FindPublicPhotoAsync(Guid photoId, bool fullSize, CancellationToken cancellationToken)
+    /// <summary>
+    /// A public photo's validator and a way to read its bytes; null when it is not public. Visibility is decided on
+    /// every call, and a caller holding the current copy can skip the read.
+    /// </summary>
+    public async Task<PublicPhoto?> FindPublicPhotoAsync(Guid photoId, bool fullSize, CancellationToken cancellationToken)
     {
         InventoryPhoto? photo = await catalog.FindPublicPhotoAsync(photoId, cancellationToken);
         if (photo is null)
@@ -101,9 +105,10 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
             return null;
         }
 
-        return fullSize
-            ? await blobs.ReadOriginalAsync(photo, cancellationToken)
-            : await blobs.ReadThumbnailAsync(photo, cancellationToken);
+        string tag = $"{photo.Id:N}-{photo.UpdatedAt.UtcTicks:x}-{(fullSize ? "f" : "t")}";
+        return new PublicPhoto(tag, token => fullSize
+            ? blobs.ReadOriginalAsync(photo, token)
+            : blobs.ReadThumbnailAsync(photo, token));
     }
 
     // Stable, unique public slug: "{title-slug}-{listingId:N}". The id suffix is the lookup key.
@@ -141,3 +146,6 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
+
+/// <summary>A visible storefront photo: its version tag, and its bytes on demand.</summary>
+public sealed record PublicPhoto(string Tag, Func<CancellationToken, Task<PhotoBytes?>> ReadAsync);

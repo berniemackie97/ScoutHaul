@@ -129,6 +129,7 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
     /// </summary>
     public Task<InventoryPhoto?> FindPublicPhotoAsync(Guid photoId, CancellationToken cancellationToken) =>
         db.InventoryPhotos
+            .AsNoTracking()
             .IgnoreQueryFilters()
             .Where(photo => photo.Id == photoId
                 && photo.InventoryItem!.OrganizationId == photo.OrganizationId
