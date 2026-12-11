@@ -165,6 +165,60 @@ public class StorefrontCatalogTests
     }
 
     [Fact]
+    public async Task PublicPhoto_revalidates_without_resending_and_stops_once_the_listing_is_revoked()
+    {
+        Guid org = Guid.NewGuid();
+        DbContextOptions<HaulScoutDbContext> options = new DbContextOptionsBuilder<HaulScoutDbContext>()
+            .UseInMemoryDatabase(nameof(PublicPhoto_revalidates_without_resending_and_stops_once_the_listing_is_revoked))
+            .Options;
+        TenantContext seedTenant = new();
+        seedTenant.SetOrganization(org);
+        InventoryItem listed = new()
+        {
+            Title = "Published",
+            Status = InventoryStatus.Listed,
+            Quantity = 1,
+            EstimatedSalePrice = 20m,
+            Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1, 2], ThumbnailBytes = [3, 4] } }
+        };
+        await using (HaulScoutDbContext seed = new(options, seedTenant))
+        {
+            seed.Organizations.Add(new Organization { Id = org, Name = "Store", StoreDomain = "shop.example.com" });
+            seed.InventoryItems.Add(listed);
+            await seed.SaveChangesAsync();
+        }
+
+        Guid photoId = listed.Photos.Single().Id;
+        TenantContext anonymous = new();
+        await using HaulScoutDbContext db = new(options, anonymous);
+
+        StorefrontController first = NewController(db, anonymous, null);
+        Assert.IsType<FileContentResult>(await first.Photo(photoId, null, CancellationToken.None));
+        string etag = first.Response.Headers.ETag.ToString();
+        Assert.False(string.IsNullOrEmpty(etag));
+        Assert.Equal("public, no-cache", first.Response.Headers.CacheControl.ToString());
+
+        StorefrontController again = NewController(db, anonymous, null);
+        again.Request.Headers.IfNoneMatch = etag;
+        StatusCodeResult notModified = Assert.IsType<StatusCodeResult>(await again.Photo(photoId, null, CancellationToken.None));
+        Assert.Equal(StatusCodes.Status304NotModified, notModified.StatusCode);
+
+        // The full-size image is a different representation and must not match the thumbnail's tag.
+        StorefrontController full = NewController(db, anonymous, null);
+        full.Request.Headers.IfNoneMatch = etag;
+        Assert.IsType<FileContentResult>(await full.Photo(photoId, "full", CancellationToken.None));
+
+        StoreListing listing = await db.StoreListings.IgnoreQueryFilters().SingleAsync();
+        listing.Status = StoreListingStatus.Archived;
+        await db.SaveChangesAsync();
+
+        StorefrontController revoked = NewController(db, anonymous, null);
+        revoked.Request.Headers.IfNoneMatch = etag;
+        ObjectResult hidden = Assert.IsType<ObjectResult>(await revoked.Photo(photoId, null, CancellationToken.None));
+        Assert.Equal(StatusCodes.Status404NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
     public async Task Browse_rejects_an_unknown_store()
     {
         DbContextOptions<HaulScoutDbContext> options = new DbContextOptionsBuilder<HaulScoutDbContext>()

@@ -1,4 +1,5 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
 WORKDIR /src
 
 COPY HaulScout.slnx ./
@@ -6,10 +7,13 @@ COPY src/HaulScout.Domain/HaulScout.Domain.csproj src/HaulScout.Domain/
 COPY src/HaulScout.Application/HaulScout.Application.csproj src/HaulScout.Application/
 COPY src/HaulScout.Infrastructure/HaulScout.Infrastructure.csproj src/HaulScout.Infrastructure/
 COPY src/HaulScout.Api/HaulScout.Api.csproj src/HaulScout.Api/
-RUN dotnet restore src/HaulScout.Api/HaulScout.Api.csproj
+# ReadyToRun ships precompiled code: faster cold starts and less JIT memory. Needs the target runtime id.
+RUN case "${TARGETARCH:-amd64}" in arm64) echo linux-arm64 ;; *) echo linux-x64 ;; esac > /rid \
+    && dotnet restore src/HaulScout.Api/HaulScout.Api.csproj -r "$(cat /rid)" -p:PublishReadyToRun=true
 
 COPY . .
-RUN dotnet publish src/HaulScout.Api/HaulScout.Api.csproj -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish src/HaulScout.Api/HaulScout.Api.csproj -c Release -o /app/publish --no-restore \
+    -r "$(cat /rid)" --self-contained false -p:PublishReadyToRun=true -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

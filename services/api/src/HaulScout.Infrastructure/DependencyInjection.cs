@@ -48,7 +48,22 @@ public static class DependencyInjection
             throw new InvalidOperationException("ConnectionStrings:Postgres is not configured.");
         }
 
-        services.AddDbContext<HaulScoutDbContext>(options => options.UseNpgsql(connectionString));
+        // A sleeping host counts an open pooled connection as traffic; let idle environments close them sooner.
+        int? idleSeconds = configuration.GetValue<int?>("Database:ConnectionIdleLifetimeSeconds");
+        if (idleSeconds is > 0)
+        {
+            connectionString = new Npgsql.NpgsqlConnectionStringBuilder(connectionString)
+            {
+                ConnectionIdleLifetime = idleSeconds.Value,
+                ConnectionPruningInterval = Math.Min(10, idleSeconds.Value),
+            }.ConnectionString;
+        }
+
+        services.AddSingleton<PhotoSyncWakeSignal>();
+        services.AddSingleton<PhotoSyncWakeInterceptor>();
+        services.AddDbContext<HaulScoutDbContext>((provider, options) => options
+            .UseNpgsql(connectionString)
+            .AddInterceptors(provider.GetRequiredService<PhotoSyncWakeInterceptor>()));
 
         services.AddScoped<IChannelAccountService, EfChannelAccountService>();
         services.AddScoped<IInventoryReferenceDataStore, EfInventoryReferenceDataStore>();

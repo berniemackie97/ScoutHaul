@@ -1,3 +1,4 @@
+using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HaulScout.Api.Services;
@@ -59,18 +60,40 @@ public sealed class StorefrontController(StorefrontStoreResolver resolver, Store
     }
 
     /// <summary>Public image, addressed by unguessable photo id and fetched WITHOUT the store header — Next/Image
-    /// and browsers request it directly. Visibility follows the item's listing, decided in the catalog service.</summary>
+    /// and browsers request it directly. Visibility follows the item's listing, decided in the catalog service on
+    /// every request; a browser holding the current copy gets a 304 without the image being read again.</summary>
     [HttpGet("photos/{photoId:guid}")]
     public async Task<IActionResult> Photo(Guid photoId, [FromQuery] string? size, CancellationToken cancellationToken)
     {
         bool full = string.Equals(size, "full", StringComparison.OrdinalIgnoreCase);
-        PhotoBytes? photo = await catalog.FindPublicPhotoAsync(photoId, full, cancellationToken);
+        PublicPhoto? found = await catalog.FindPublicPhotoAsync(photoId, full, cancellationToken);
+        if (found is null)
+        {
+            return Missing();
+        }
+
+        EntityTagHeaderValue entityTag = new($"\"{found.Tag}\"");
+        IList<EntityTagHeaderValue> held = Request.GetTypedHeaders().IfNoneMatch;
+        if (held.Any(candidate => candidate.Compare(entityTag, useStrongComparison: false)))
+        {
+            SetPhotoCaching(entityTag);
+            return StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        PhotoBytes? photo = await found.ReadAsync(cancellationToken);
         if (photo is null)
         {
             return Missing();
         }
 
-        Response.Headers.CacheControl = "no-store";
+        SetPhotoCaching(entityTag);
         return File(photo.Bytes, photo.ContentType);
+    }
+
+    // Stored but revalidated on every use, so a revoked listing's photo stops showing on the next request.
+    private void SetPhotoCaching(EntityTagHeaderValue entityTag)
+    {
+        Response.Headers.CacheControl = "public, no-cache";
+        Response.Headers.ETag = entityTag.ToString();
     }
 }
