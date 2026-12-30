@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ImageIcon } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, formatCurrency } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import { When } from "@/components/when";
 import { inventoryStatusLabel } from "@/features/inventory/inventory-operations";
 import { presenceLabel, suggestKeeper } from "@/features/inventory/inventory-rows";
@@ -61,14 +61,7 @@ export function MergeDialog({ rows, onClose }: { rows: InventoryTableRow[]; onCl
                   aria-describedby={`merge-facts-${row.id}`}
                   className="h-4 w-4 shrink-0"
                 />
-                <div className="bg-muted flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                  {row.thumbnailUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={row.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-                  ) : (
-                    <ImageIcon className="text-muted-foreground h-5 w-5" />
-                  )}
-                </div>
+                <ItemPhoto src={row.thumbnailUrl} width={48} height={48} className="rounded-md border" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{row.title}</p>
                   <p id={`merge-facts-${row.id}`} className="text-muted-foreground text-xs">

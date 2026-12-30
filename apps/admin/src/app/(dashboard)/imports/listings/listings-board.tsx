@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { ImageIcon } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, formatCurrency } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import {
   ignoreListing,
   reconcileListing,
@@ -98,14 +98,7 @@ function ListingRow({ listing }: { listing: PlatformListing }) {
   return (
     <div className="space-y-4 border-b p-4 last:border-0">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="bg-muted flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-          {listing.primaryImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={listing.primaryImageUrl} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <ImageIcon className="text-muted-foreground h-5 w-5" aria-hidden />
-          )}
-        </div>
+        <ItemPhoto src={listing.primaryImageUrl} width={64} height={64} className="rounded-md border" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={statusVariant(listing.status)}>{listing.status}</Badge>

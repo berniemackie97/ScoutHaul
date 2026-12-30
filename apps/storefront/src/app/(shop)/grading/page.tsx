@@ -121,7 +121,7 @@ export default function GradingPage() {
           </p>
           <Link
             href="/products"
-            className="group mt-9 inline-flex items-center gap-2.5 bg-ink px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-colors hover:bg-copper"
+            className="group mt-9 inline-flex items-center gap-2.5 bg-ink px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-colors hover:bg-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
           >
             Shop the floor
             <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />

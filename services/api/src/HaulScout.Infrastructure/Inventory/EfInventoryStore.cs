@@ -33,6 +33,12 @@ public sealed class EfInventoryStore(HaulScoutDbContext db, TimeProvider? clock 
             .Where(item => item.OrganizationId == organizationId && ids.Contains(item.Id))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<InventoryItem>> ListDetailsAsync(Guid organizationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await Hydrated(db.InventoryItems.Where(item => item.OrganizationId == organizationId && ids.Contains(item.Id)))
+            .Include(item => item.BundleComponents)
+                .ThenInclude(item => item.ComponentInventoryItem)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<InventoryRowFacts>> RowFactsAsync(
         Guid organizationId,
         IReadOnlyCollection<Guid> ids,
@@ -88,6 +94,7 @@ public sealed class EfInventoryStore(HaulScoutDbContext db, TimeProvider? clock 
         CancellationToken cancellationToken) =>
         await Hydrated(Filtered(organizationId, filter))
             .OrderByDescending(item => item.UpdatedAt)
+            .ThenBy(item => item.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
 
@@ -120,6 +127,15 @@ public sealed class EfInventoryStore(HaulScoutDbContext db, TimeProvider? clock 
                 item.FunctionalStatus,
                 item.OwnershipType))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<InventoryStatus, int>> CountByStatusAsync(
+        Guid organizationId,
+        InventoryFilter filter,
+        CancellationToken cancellationToken) =>
+        await Filtered(organizationId, filter)
+            .GroupBy(item => item.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Status, row => row.Count, cancellationToken);
 
     public async Task<IReadOnlyList<InventoryItem>> ListBundleCandidatesAsync(
         Guid organizationId,
@@ -375,8 +391,11 @@ public sealed class EfInventoryStore(HaulScoutDbContext db, TimeProvider? clock 
             (_, true) => query.OrderByDescending(item => item.UpdatedAt),
         };
 
+    /// <summary>Items to show, never to change: untracked, and each collection read on its own rather than multiplied.</summary>
     private static IQueryable<InventoryItem> Hydrated(IQueryable<InventoryItem> query) =>
         query
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(item => item.Photos)
             .Include(item => item.AcquisitionLotItems)
                 .ThenInclude(item => item.AcquisitionLot)

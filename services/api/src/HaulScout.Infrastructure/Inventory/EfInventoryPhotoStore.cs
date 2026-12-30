@@ -17,14 +17,21 @@ public sealed class EfInventoryPhotoStore(HaulScoutDbContext db) : IInventoryPho
                 .ThenInclude(item => item.ComponentInventoryItem)
             .SingleOrDefaultAsync(item => item.Id == id && item.OrganizationId == organizationId, cancellationToken);
 
-    public Task<InventoryPhoto?> FindPhotoForOrganizationAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, CancellationToken cancellationToken) =>
+    public Task<PhotoVersion?> FindPhotoVersionAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, CancellationToken cancellationToken) =>
+        Owned(organizationId, inventoryItemId, photoId)
+            .Select(photo => new PhotoVersion(photo.Id, photo.UpdatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<InventoryPhoto?> LoadPhotoImageAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, bool fullSize, CancellationToken cancellationToken) =>
+        Owned(organizationId, inventoryItemId, photoId).SelectImage(fullSize).SingleOrDefaultAsync(cancellationToken);
+
+    private IQueryable<InventoryPhoto> Owned(Guid organizationId, Guid inventoryItemId, Guid photoId) =>
         db.InventoryPhotos
-            .SingleOrDefaultAsync(photo =>
-                photo.Id == photoId
+            .AsNoTracking()
+            .Where(photo => photo.Id == photoId
                 && photo.InventoryItemId == inventoryItemId
                 && photo.OrganizationId == organizationId
-                && photo.InventoryItem!.OrganizationId == organizationId,
-                cancellationToken);
+                && photo.InventoryItem!.OrganizationId == organizationId);
 
     public async Task AddAsync(InventoryPhoto photo, CancellationToken cancellationToken) =>
         await db.InventoryPhotos.AddAsync(photo, cancellationToken);

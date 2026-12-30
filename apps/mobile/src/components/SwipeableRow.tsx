@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { PropsWithChildren, useRef } from 'react';
+import { PropsWithChildren, useMemo, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { radius, spacing } from './theme';
@@ -23,28 +23,30 @@ const THRESHOLD = 80;
 export function SwipeableRow({ children, leftAction, rightAction }: SwipeableRowProps) {
   const c = useColors();
   const haptics = useHaptics();
-  const translateX = useRef(new Animated.Value(0)).current;
+  const [translateX] = useState(() => new Animated.Value(0));
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 10 && Math.abs(gesture.dy) < 10,
-      onPanResponderMove: (_, gesture) => {
-        let dx = gesture.dx;
-        if (!leftAction && dx > 0) dx = 0;
-        if (!rightAction && dx < 0) dx = 0;
-        dx = Math.max(-THRESHOLD, Math.min(THRESHOLD, dx));
-        translateX.setValue(dx);
-      },
-      onPanResponderRelease: (_, gesture) => {
-        const action = gesture.dx > THRESHOLD / 2 ? leftAction : gesture.dx < -THRESHOLD / 2 ? rightAction : null;
-        if (action) haptics.medium();
-        Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start(() => action?.onPress());
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
-      },
-    }),
-  ).current;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 10 && Math.abs(gesture.dy) < 10,
+        onPanResponderMove: (_, gesture) => {
+          let dx = gesture.dx;
+          if (!leftAction && dx > 0) dx = 0;
+          if (!rightAction && dx < 0) dx = 0;
+          dx = Math.max(-THRESHOLD, Math.min(THRESHOLD, dx));
+          translateX.setValue(dx);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const action = gesture.dx > THRESHOLD / 2 ? leftAction : gesture.dx < -THRESHOLD / 2 ? rightAction : null;
+          if (action) haptics.medium();
+          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start(() => action?.onPress());
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+        },
+      }),
+    [translateX, leftAction, rightAction, haptics],
+  );
 
   function close() {
     Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();

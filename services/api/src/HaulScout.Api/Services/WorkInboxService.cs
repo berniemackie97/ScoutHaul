@@ -44,6 +44,16 @@ public sealed class WorkInboxService(
     public const string FollowUp = "follow";
     public const string Tidy = "tidy";
 
+    /// <summary>The stages that put a task in a lane. Orders in transit are only counted.</summary>
+    private static readonly OrderWorkflowStage[] InboxStages =
+    [
+        OrderWorkflowStage.ToPack,
+        OrderWorkflowStage.ReadyForPickup,
+        OrderWorkflowStage.ToShip,
+        OrderWorkflowStage.NeedsAttention,
+        OrderWorkflowStage.AwaitingPayment,
+    ];
+
     private static readonly TimeSpan PackWithin = TimeSpan.FromDays(2);
     private static readonly TimeSpan ShipWithin = TimeSpan.FromDays(1);
     private static readonly TimeSpan ReconcileWithin = TimeSpan.FromDays(1);
@@ -269,32 +279,33 @@ public sealed class WorkInboxService(
                     "Buyers are waiting, and unanswered offers expire.", "Open offers", "/offers?status=New", null, null, false, [], newOffers));
             }
 
-            foreach (OrderSummaryDto order in await OrdersAsync(OrderWorkflowStage.ToPack, cancellationToken))
+            OrderStagesView stages = await orders.BrowseStagesAsync(InboxStages, PerLane, cancellationToken);
+            foreach (OrderSummaryDto order in stages.Orders[OrderWorkflowStage.ToPack])
             {
                 DateTimeOffset? since = order.PaidAt ?? order.CreatedAt;
                 tasks.Add(OrderTask(order, Pack, "pack", "To pack", "Pack", "Start packing", $"/work/pack?order={order.Id}", since, PackWithin, now,
                     "Paid. Pack it so it can ship on time."));
             }
 
-            foreach (OrderSummaryDto order in await OrdersAsync(OrderWorkflowStage.ReadyForPickup, cancellationToken))
+            foreach (OrderSummaryDto order in stages.Orders[OrderWorkflowStage.ReadyForPickup])
             {
                 tasks.Add(OrderTask(order, Pack, "pickup", "Ready for pickup", "Hand over", "Open order", $"/orders/{order.Id}", order.PaidAt ?? order.CreatedAt, TimeSpan.FromDays(3), now,
                     "Packed and waiting for the buyer to collect."));
             }
 
-            foreach (OrderSummaryDto order in await OrdersAsync(OrderWorkflowStage.ToShip, cancellationToken))
+            foreach (OrderSummaryDto order in stages.Orders[OrderWorkflowStage.ToShip])
             {
                 tasks.Add(OrderTask(order, Ship, "ship", "To ship", "Ship", "Add tracking", $"/orders/{order.Id}", order.PaidAt ?? order.CreatedAt, ShipWithin + PackWithin, now,
                     "Packed. Hand it to the carrier and record the tracking number."));
             }
 
-            foreach (OrderSummaryDto order in await OrdersAsync(OrderWorkflowStage.NeedsAttention, cancellationToken))
+            foreach (OrderSummaryDto order in stages.Orders[OrderWorkflowStage.NeedsAttention])
             {
                 tasks.Add(OrderTask(order, FollowUp, "attention", "Needs attention", null, "Open order", $"/orders/{order.Id}", order.CreatedAt, TimeSpan.FromDays(1), now,
                     "A return, refund or problem is open on this order."));
             }
 
-            foreach (OrderSummaryDto order in await OrdersAsync(OrderWorkflowStage.AwaitingPayment, cancellationToken))
+            foreach (OrderSummaryDto order in stages.Orders[OrderWorkflowStage.AwaitingPayment])
             {
                 if (now - order.CreatedAt > TimeSpan.FromDays(3))
                 {
@@ -303,7 +314,7 @@ public sealed class WorkInboxService(
                 }
             }
 
-            inTransit = (await OrdersAsync(OrderWorkflowStage.InTransit, cancellationToken)).Count;
+            inTransit = stages.Counts.GetValueOrDefault(OrderWorkflowStage.InTransit);
         }
 
         // A task set aside leaves its lane; when the work behind it moves on, its key stops matching and the snooze is moot.
@@ -373,9 +384,6 @@ public sealed class WorkInboxService(
 
         return AppResult.Ok();
     }
-
-    private async Task<IReadOnlyList<OrderSummaryDto>> OrdersAsync(OrderWorkflowStage stage, CancellationToken cancellationToken) =>
-        (await orders.BrowseAsync(stage.ToString(), null, null, 1, PerLane, cancellationToken)).Items;
 
     private static WorkTaskDto OrderTask(
         OrderSummaryDto order,

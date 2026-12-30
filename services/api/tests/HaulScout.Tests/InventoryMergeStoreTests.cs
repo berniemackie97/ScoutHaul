@@ -38,7 +38,7 @@ public sealed class InventoryMergeStoreTests(PostgresFixture postgres)
         new() { OrganizationId = org, Title = title, Status = status, PurchasePrice = 20m, EstimatedSalePrice = 80m };
 
     private static InventoryPhoto Photo(Guid org, string? source, bool hero = false) =>
-        new() { OrganizationId = org, SourceUrl = source, IsHero = hero, ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] };
+        new() { OrganizationId = org, SourceUrl = source, IsHero = hero, ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } };
 
     private static ChannelAccount Account(Guid org, string channel) => new() { OrganizationId = org, Channel = channel, DisplayName = channel };
 

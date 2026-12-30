@@ -1,3 +1,4 @@
+import { cache, Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, ShieldCheck, Truck, RotateCcw, MapPin } from "lucide-react";
@@ -5,11 +6,13 @@ import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductCard } from "@/components/store/product-card";
 import { ProductCommercePanel } from "@/components/store/product-commerce-panel";
 import { Reveal } from "@/components/ui/reveal";
-import { CatalogUnavailableError, categorySlug, getListing, getRelated } from "@/lib/catalog";
+import { CatalogUnavailableError, categorySlug, getListing, getRelated, type Specimen } from "@/lib/catalog";
 import { STORE } from "@/lib/store";
 import { serializeJsonLd } from "@/lib/json-ld";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
+
+const getListingCached = cache(getListing);
 
 /** The photo endpoint serves a thumbnail by default; social cards and rich results want the full-resolution original. */
 function fullSize(url: string) {
@@ -20,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   // Metadata is not worth failing a page over. If the catalog is unreachable the render below throws
   // and the error boundary explains it to the shopper — the tab title is not where that is said.
-  const item = await getListing(slug).catch((error) => {
+  const item = await getListingCached(slug).catch((error) => {
     if (error instanceof CatalogUnavailableError) return null;
     throw error;
   });
@@ -68,6 +71,44 @@ function formatDescription(raw: string): string {
     .trim();
 }
 
+function RelatedSkeleton() {
+  return (
+    <section className="mt-24" aria-hidden>
+      <div className="h-8 w-56 animate-pulse rounded bg-ink/10" />
+      <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="aspect-[3/4] animate-pulse rounded bg-ink/10" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function RelatedItems({ item }: { item: Specimen }) {
+  const related = await getRelated(item);
+  if (related.length === 0) return null;
+  return (
+    <section className="mt-24">
+      <Reveal className="flex items-end justify-between border-b border-rule pb-5">
+        <h2 className="font-heading text-3xl font-semibold tracking-[-0.02em] text-ink">More from the floor</h2>
+        <Link
+          href="/products"
+          className="group hidden items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:text-ink sm:inline-flex"
+        >
+          View all
+        </Link>
+      </Reveal>
+      <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-3 lg:grid-cols-4">
+        {related.map((rel, i) => (
+          <Reveal key={rel.id} delay={(i % 4) * 80}>
+            <ProductCard item={rel} />
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const trust = [
   { icon: ShieldCheck, body: "Inspected and graded straight — condition is exactly as listed." },
   { icon: RotateCcw, body: "Easy returns if it arrives not as described." },
@@ -77,10 +118,8 @@ const trust = [
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const item = await getListing(slug);
+  const item = await getListingCached(slug);
   if (!item) notFound();
-
-  const related = await getRelated(item);
   const itemCategorySlug = categorySlug(item.category);
   const savings = item.compareAt ? Math.round((1 - item.price / item.compareAt) * 100) : null;
 
@@ -135,7 +174,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       />
       <Link
         href="/products"
-        className="group inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:text-ink"
+        className="group inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
       >
         <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden /> Back to the floor
       </Link>
@@ -154,7 +193,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div>
           <Reveal>
             <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate/70">
-              <Link href={`/products?category=${itemCategorySlug}`} className="transition-colors hover:text-ink">
+              <Link href={`/products?category=${itemCategorySlug}`} className="transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
                 {item.category}
               </Link>
               <span aria-hidden className="h-1 w-1 rounded-full bg-copper" />
@@ -167,9 +206,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {item.brand ? <p className="mt-2 font-mono text-xs uppercase tracking-[0.18em] text-slate/70">{item.brand}</p> : null}
 
             <div className="mt-6 flex flex-wrap items-baseline gap-3">
-              <span className="font-heading text-3xl font-semibold text-ink">${item.price.toLocaleString()}</span>
+              <span className="font-heading text-3xl font-semibold tabular-nums text-ink">${item.price.toLocaleString()}</span>
               {item.compareAt ? (
-                <span className="font-mono text-base text-slate/45 line-through">${item.compareAt.toLocaleString()}</span>
+                <span className="font-mono text-base tabular-nums text-slate/45 line-through">${item.compareAt.toLocaleString()}</span>
               ) : null}
               {savings && savings > 0 ? (
                 <span className="bg-copper/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-copper">
@@ -210,9 +249,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 {spec
                   .filter(([, value]) => value)
                   .map(([label, value]) => (
-                    <div key={label} className="flex items-center justify-between px-4 py-3">
-                      <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-slate/70">{label}</dt>
-                      <dd className="font-mono text-[12px] text-ink">{value}</dd>
+                    <div key={label} className="flex items-center justify-between gap-4 px-4 py-3">
+                      <dt className="shrink-0 font-mono text-[11px] uppercase tracking-[0.16em] text-slate/70">{label}</dt>
+                      <dd className="text-right font-mono text-[12px] tabular-nums text-ink">{value}</dd>
                     </div>
                   ))}
               </dl>
@@ -230,27 +269,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
       </div>
 
-      {/* Related */}
-      {related.length > 0 ? (
-        <section className="mt-24">
-          <Reveal className="flex items-end justify-between border-b border-rule pb-5">
-            <h2 className="font-heading text-3xl font-semibold tracking-[-0.02em] text-ink">More from the floor</h2>
-            <Link
-              href="/products"
-              className="group hidden items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:text-ink sm:inline-flex"
-            >
-              View all
-            </Link>
-          </Reveal>
-          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-3 lg:grid-cols-4">
-            {related.map((rel, i) => (
-              <Reveal key={rel.id} delay={(i % 4) * 80}>
-                <ProductCard item={rel} />
-              </Reveal>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <Suspense fallback={<RelatedSkeleton />}>
+        <RelatedItems item={item} />
+      </Suspense>
     </div>
   );
 }

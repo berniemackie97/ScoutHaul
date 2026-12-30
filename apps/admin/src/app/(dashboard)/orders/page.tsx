@@ -4,12 +4,15 @@ import { formatCurrency } from "@overhaul/ui";
 import { ListSearch, PageHeader } from "@/components/list/list-search";
 import { Pager } from "@/components/list/pager";
 import { StatCard, StatRow } from "@/components/list/stat-card";
+import { LoadError } from "@/components/feedback/load-error";
 import { ORDER_STAGES } from "@/features/orders/order-stages";
 import { getApiClient } from "@/lib/api";
+import { errorMessage } from "@/lib/api-error";
 import { OrdersTable } from "./orders-table";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Orders" };
 
 
 /**
@@ -47,7 +50,7 @@ export default async function OrdersPage({
   // used to fetch the newest 200 orders and bucket them in the browser, so every figure on the page
   // silently became a figure about the recent past once the book passed 200.
   const api = await getApiClient();
-  const { data } = await api.GET("/api/orders/browse", {
+  const { data, error } = await api.GET("/api/orders/browse", {
     params: {
       query: {
         stage: active === "All" ? undefined : active,
@@ -58,7 +61,20 @@ export default async function OrdersPage({
     },
   });
 
-  const orders = data?.items ?? [];
+  if (!data) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Commerce"
+          title="Orders"
+          description="Every order from every channel. Work a queue, select several to step them forward together, or open one for its money and tracking."
+        />
+        <LoadError title="Orders could not be loaded" message={errorMessage(error, "The order book did not come back. Try again.")} />
+      </div>
+    );
+  }
+
+  const orders = data.items ?? [];
   const summary = data?.summary;
   const countFor = (queue: QueueKey) =>
     queue === "All"
@@ -106,13 +122,13 @@ export default async function OrdersPage({
           <div className="flex shrink-0 flex-wrap gap-2">
             <Link
               href="/orders/new"
-              className="bg-brand-600 hover:bg-brand-700 inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-white"
+              className="bg-brand-600 hover:bg-brand-700 focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2"
             >
               <Plus className="h-4 w-4" /> Record sale
             </Link>
             <Link
               href="/orders/bundled"
-              className="hover:bg-muted inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium"
+              className="hover:bg-muted focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2"
             >
               <Plus className="h-4 w-4" /> Bundled sale
             </Link>
@@ -142,7 +158,7 @@ export default async function OrdersPage({
             <Link
               key={queue.key}
               href={queueHref(queue.key, search)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${
+              className={`focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition focus-visible:outline-none focus-visible:ring-2 ${
                 active === queue.key
                   ? "bg-foreground text-background border-foreground"
                   : "text-muted-foreground hover:bg-muted"

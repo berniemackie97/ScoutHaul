@@ -6,6 +6,7 @@ using HaulScout.Api.Mapping;
 using HaulScout.Api.Services;
 using HaulScout.Application.Contracts;
 using HaulScout.Application.Security;
+using HaulScout.Domain;
 using HaulScout.Domain.Entities;
 using HaulScout.Infrastructure.Persistence;
 
@@ -25,8 +26,6 @@ public sealed class CustomersController(HaulScoutDbContext db, ICurrentUserConte
         CancellationToken cancellationToken)
     {
         IQueryable<Customer> query = db.Customers
-            .Include(customer => customer.Orders)
-            .Include(customer => customer.ChannelIdentities)
             .Where(customer => customer.OrganizationId == currentUser.OrganizationId);
 
         if (!string.IsNullOrWhiteSpace(channel))
@@ -44,22 +43,46 @@ public sealed class CustomersController(HaulScoutDbContext db, ICurrentUserConte
                 || customer.ChannelIdentities.Any(identity => EF.Functions.ILike(identity.ExternalUserId, $"%{term}%")));
         }
 
-        List<Customer> customers = await query
+        var customers = await query
             .OrderByDescending(customer => customer.CreatedAt)
+            .ThenBy(customer => customer.Id)
             .Take(200)
+            .Select(customer => new
+            {
+                customer.Id,
+                customer.Email,
+                customer.DisplayName,
+                customer.Phone,
+                customer.AcceptsMarketing,
+                customer.StoreCreditBalance,
+                OrderCount = customer.Orders.Count(),
+                LifetimeSpend = customer.Orders
+                    .Where(order => order.PaymentStatus == PaymentStatus.Paid)
+                    .Sum(order => order.GrandTotal),
+                customer.CreatedAt,
+                LastOrderAt = customer.Orders.Max(order => (DateTimeOffset?)order.CreatedAt),
+                Channels = customer.ChannelIdentities.Select(identity => identity.Channel).ToList(),
+            })
             .ToListAsync(cancellationToken);
 
-        return customers.Select(customer => customer.ToSummaryDto()).ToList();
+        return customers.ConvertAll(customer => new CustomerSummaryDto(
+            customer.Id,
+            customer.Email,
+            customer.DisplayName,
+            customer.Phone,
+            customer.AcceptsMarketing,
+            customer.StoreCreditBalance,
+            customer.OrderCount,
+            customer.LifetimeSpend,
+            customer.CreatedAt,
+            customer.LastOrderAt,
+            customer.Channels.Distinct().Order().ToList()));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CustomerDetailDto>> Get(Guid id, CancellationToken cancellationToken)
     {
-        Customer? customer = await db.Customers
-            .Include(item => item.Addresses)
-            .Include(item => item.ChannelIdentities)
-            .Include(item => item.Orders)
-                .ThenInclude(order => order.Lines)
+        Customer? customer = await Detailed().AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == id && item.OrganizationId == currentUser.OrganizationId, cancellationToken);
 
         return customer is null ? NotFound() : customer.ToDetailDto();
@@ -78,11 +101,7 @@ public sealed class CustomersController(HaulScoutDbContext db, ICurrentUserConte
         UpdateCustomerRequest request,
         CancellationToken cancellationToken)
     {
-        Customer? customer = await db.Customers
-            .Include(item => item.Addresses)
-            .Include(item => item.ChannelIdentities)
-            .Include(item => item.Orders)
-                .ThenInclude(order => order.Lines)
+        Customer? customer = await Detailed()
             .SingleOrDefaultAsync(item => item.Id == id && item.OrganizationId == currentUser.OrganizationId, cancellationToken);
         if (customer is null)
         {
@@ -118,6 +137,15 @@ public sealed class CustomersController(HaulScoutDbContext db, ICurrentUserConte
         await db.SaveChangesAsync(cancellationToken);
         return customer.ToDetailDto();
     }
+
+    /// <summary>A customer with everything the detail shows. Each collection is read on its own: joined, addresses
+    /// times channels times order lines would come back.</summary>
+    private IQueryable<Customer> Detailed() => db.Customers
+        .Include(item => item.Addresses)
+        .Include(item => item.ChannelIdentities)
+        .Include(item => item.Orders)
+            .ThenInclude(order => order.Lines)
+        .AsSplitQuery();
 
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

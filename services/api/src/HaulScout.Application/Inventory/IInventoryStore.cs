@@ -1,3 +1,4 @@
+using HaulScout.Domain;
 using HaulScout.Domain.Entities;
 
 namespace HaulScout.Application.Inventory;
@@ -19,6 +20,9 @@ public interface IInventoryStore
 
     /// <summary>The bare rows, for a bulk change.</summary>
     Task<IReadOnlyList<InventoryItem>> FindManyAsync(Guid organizationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Several items to show, never to change, each loaded as fully as the single read's result needs.</summary>
+    Task<IReadOnlyList<InventoryItem>> ListDetailsAsync(Guid organizationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
     /// <summary>Channel presence, the live sale and acquisition date for a page of items.</summary>
     Task<IReadOnlyList<InventoryRowFacts>> RowFactsAsync(Guid organizationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
@@ -53,6 +57,12 @@ public interface IInventoryStore
 
     /// <summary>Every match's summary figures — the whole filtered set, not just the page it is shown with.</summary>
     Task<IReadOnlyList<InventoryScalars>> ListScalarsAsync(
+        Guid organizationId,
+        InventoryFilter filter,
+        CancellationToken cancellationToken);
+
+    /// <summary>How many matches sit in each status. A status with none is absent.</summary>
+    Task<IReadOnlyDictionary<InventoryStatus, int>> CountByStatusAsync(
         Guid organizationId,
         InventoryFilter filter,
         CancellationToken cancellationToken);

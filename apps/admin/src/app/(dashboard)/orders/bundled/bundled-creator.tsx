@@ -5,13 +5,13 @@ import { useFormStatus } from "react-dom";
 import type { components } from "@overhaul/api-client";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Textarea, formatCurrency } from "@overhaul/ui";
 import { ItemSearch } from "@/components/inventory/item-search";
+import { NativeSelect } from "@/components/native-select";
 import { recordBundledSale, type BundledResult } from "./actions";
 
 type Candidate = components["schemas"]["SaleCandidateDto"];
 type Channel = components["schemas"]["SaleChannelOptionDto"];
 
 const initial: BundledResult = { ok: false, message: "" };
-const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 const currency = (value: number) => formatCurrency(value);
 const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -121,12 +121,12 @@ export function BundledSaleCreator({ channels }: { channels: Channel[] }) {
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="platform">Sales channel</Label>
-              <select id="platform" name="platform" value={channel} onChange={(e) => setChannel(e.target.value)} required className={selectClass}>
+              <NativeSelect id="platform" name="platform" value={channel} onChange={(e) => setChannel(e.target.value)} required>
                 <option value="">Select channel…</option>
                 {[...groups.entries()].map(([group, options]) => (
                   <optgroup key={group} label={group}>{options.map((o) => <option key={o.value} value={o.value ?? ""}>{o.label}</option>)}</optgroup>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-2"><Label htmlFor="orderReference">Order / tracking reference</Label><Input id="orderReference" name="orderReference" placeholder="eBay order #" /></div>
             <Money label="Order total (all items)" name="totalSoldPrice" value={total} onChange={setTotal} />

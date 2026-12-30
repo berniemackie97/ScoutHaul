@@ -6,14 +6,13 @@ import Link from "next/link";
 import type { components } from "@overhaul/api-client";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Textarea } from "@overhaul/ui";
+import { NativeSelect } from "@/components/native-select";
 import { saveRegistration, type TaxActionResult } from "../actions";
 
 type Profile = components["schemas"]["SalesTaxProfileDto"];
 type FrequencyRow = { effectiveFrom: string; frequency: string; alignment: string };
 
 const initial: TaxActionResult = { ok: false, message: "" };
-const select =
-  "border-input bg-background focus:ring-ring h-10 w-full rounded-lg border px-3 text-sm focus:outline-none focus:ring-2";
 
 function SaveButton() {
   const { pending } = useFormStatus();
@@ -49,12 +48,12 @@ export function RegistrationForm({ profile }: { profile: Profile }) {
           <Field label="Business partner number" name="businessPartnerNumber" defaultValue={profile.businessPartnerNumber} hint="Optional. Used in letters to DOR." />
           <div className="space-y-2">
             <Label htmlFor="county">County</Label>
-            <select id="county" name="county" defaultValue={profile.county ?? ""} required className={select}>
+            <NativeSelect id="county" name="county" defaultValue={profile.county ?? ""} required>
               <option value="" disabled>Choose a county</option>
               {(profile.counties ?? []).map((county) => (
                 <option key={county} value={county}>{county}</option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <Field label="Street address" name="addressLine1" defaultValue={profile.addressLine1} className="sm:col-span-2" />
           <Field label="Address line 2" name="addressLine2" defaultValue={profile.addressLine2} />
@@ -82,18 +81,18 @@ export function RegistrationForm({ profile }: { profile: Profile }) {
             {rows.map((row, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
                 <Input type="date" name="frequencyFrom" aria-label="Starts" value={row.effectiveFrom} onChange={(event) => update(index, { effectiveFrom: event.target.value })} required />
-                <select name="frequency" aria-label="Frequency" value={row.frequency} onChange={(event) => update(index, { frequency: event.target.value })} className={select}>
+                <NativeSelect name="frequency" aria-label="Frequency" value={row.frequency} onChange={(event) => update(index, { frequency: event.target.value })}>
                   <option value="Monthly">Monthly</option>
                   <option value="Quarterly">Quarterly</option>
                   <option value="Semiannual">Semiannual</option>
                   <option value="Annual">Annual</option>
-                </select>
-                <select name="alignment" aria-label="Periods" value={row.alignment} onChange={(event) => update(index, { alignment: event.target.value })} className={select}>
+                </NativeSelect>
+                <NativeSelect name="alignment" aria-label="Periods" value={row.alignment} onChange={(event) => update(index, { alignment: event.target.value })}>
                   <option value="Calendar">Calendar periods</option>
                   <option value="Alternate" disabled={row.frequency !== "Quarterly" && row.frequency !== "Semiannual"}>
                     Alternate (ending Feb/May/Aug/Nov)
                   </option>
-                </select>
+                </NativeSelect>
                 <Button type="button" variant="ghost" size="icon" aria-label="Remove" disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((_, at) => at !== index))}>
                   <Trash2 />
                 </Button>

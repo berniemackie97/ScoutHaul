@@ -56,6 +56,13 @@ public sealed class InventoryController(
         return item is null ? NotFound() : item;
     }
 
+    /// <summary>Several known items in one read. A POST because a hundred ids do not fit comfortably in a URL.</summary>
+    [HttpPost("batch")]
+    public async Task<ActionResult<IReadOnlyList<InventoryItemDto>>> GetBatch(
+        BatchInventoryRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await queries.GetManyAsync(request, cancellationToken));
+
     [HttpGet("reference-data")]
     public Task<InventoryReferenceDataDto> ReferenceData(CancellationToken cancellationToken) =>
         referenceData.GetAsync(cancellationToken);
@@ -118,20 +125,16 @@ public sealed class InventoryController(
     }
 
     [HttpGet("{id:guid}/photos/{photoId:guid}/thumbnail")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> GetPhotoThumbnail(Guid id, Guid photoId, CancellationToken cancellationToken)
-    {
-        PhotoBytes? photo = await photos.GetThumbnailAsync(id, photoId, cancellationToken);
-        return photo is null ? NotFound() : File(photo.Bytes, photo.ContentType);
-    }
+    public Task<IActionResult> GetPhotoThumbnail(Guid id, Guid photoId, CancellationToken cancellationToken) =>
+        PhotoAsync(id, photoId, fullSize: false, cancellationToken);
 
     [HttpGet("{id:guid}/photos/{photoId:guid}/original")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> GetPhotoOriginal(Guid id, Guid photoId, CancellationToken cancellationToken)
-    {
-        PhotoBytes? photo = await photos.GetOriginalAsync(id, photoId, cancellationToken);
-        return photo is null ? NotFound() : File(photo.Bytes, photo.ContentType);
-    }
+    public Task<IActionResult> GetPhotoOriginal(Guid id, Guid photoId, CancellationToken cancellationToken) =>
+        PhotoAsync(id, photoId, fullSize: true, cancellationToken);
+
+    // Kept by the operator's own browser only, and asked about every time, so the organization check always runs.
+    private async Task<IActionResult> PhotoAsync(Guid id, Guid photoId, bool fullSize, CancellationToken cancellationToken) =>
+        await ServePhotoAsync(await photos.FindImageAsync(id, photoId, fullSize, cancellationToken), "private, no-cache", cancellationToken);
 
     [HttpDelete("{id:guid}/photos/{photoId:guid}")]
     public async Task<ActionResult<InventoryPhotoUploadResultDto>> DeletePhotoById(

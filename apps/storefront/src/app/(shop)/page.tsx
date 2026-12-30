@@ -4,10 +4,9 @@ import { ArrowRight, ArrowUpRight, BadgeCheck } from "lucide-react";
 import { ProductCard } from "@/components/store/product-card";
 import { NewsletterForm } from "@/components/store/newsletter-form";
 import { Reveal } from "@/components/ui/reveal";
-import { getListings, getCategories, getShelfCount } from "@/lib/catalog";
+import { getListings, getCategories } from "@/lib/catalog";
 
-// Always render from live data — never a stale, build-time snapshot.
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const principles = [
   { title: "Inspected & honest", body: "Every item tested and described as-is. The condition is in the listing — never buried." },
@@ -36,14 +35,14 @@ function buildHeroStats(liveCount: number | null): [string, string][] {
 const ticker = ["Inspected", "Graded straight", "Certified honest", "No surprises", "Sourced fair", "A second life"];
 
 const collections = [
-  { no: "01", title: "Just in", body: "Freshly inspected and added to the floor this week.", href: "/products" },
-  { no: "02", title: "Under $100", body: "Honest finds that go easy on the wallet.", href: "/products" },
-  { no: "03", title: "Staff picks", body: "The pieces we'd happily take home ourselves.", href: "/products" },
+  { no: "01", title: "Just in", body: "Freshly inspected and added to the floor this week.", href: "/products?sort=newest" },
+  { no: "02", title: "Under $100", body: "Honest finds that go easy on the wallet.", href: "/products?maxPrice=100" },
+  { no: "03", title: "Staff picks", body: "The pieces we'd happily take home ourselves.", href: "/products?featured=true" },
 ];
 
 export default async function HomePage() {
-  const [{ items }, categories, liveCount] = await Promise.all([getListings(), getCategories(), getShelfCount()]);
-  const heroStats = buildHeroStats(liveCount);
+  const [{ items, total }, categories] = await Promise.all([getListings(), getCategories()]);
+  const heroStats = buildHeroStats(total);
   const featured = items[0];
   const floor = items.slice(0, 8);
 
@@ -91,14 +90,14 @@ export default async function HomePage() {
               <div className="mt-8 flex flex-wrap items-center gap-5">
                 <Link
                   href="/products"
-                  className="group inline-flex items-center gap-2.5 bg-copper px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-transform duration-300 hover:-translate-y-0.5"
+                  className="group inline-flex items-center gap-2.5 bg-copper px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-transform duration-300 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                 >
                   Shop the floor
                   <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
                 </Link>
                 <Link
                   href="/grading"
-                  className="inline-flex items-center border-b border-background/30 pb-1 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-colors hover:border-copper hover:text-copper"
+                  className="inline-flex items-center border-b border-background/30 pb-1 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-colors hover:border-copper hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                 >
                   How we grade
                 </Link>
@@ -106,7 +105,7 @@ export default async function HomePage() {
               <dl className="mt-12 grid grid-cols-2 gap-x-8 gap-y-6 border-t border-background/15 pt-7 sm:grid-cols-4">
                 {heroStats.map(([k, v]) => (
                   <div key={v}>
-                    <dt className="font-heading text-2xl font-semibold text-background">{k}</dt>
+                    <dt className="font-heading text-2xl font-semibold tabular-nums text-background">{k}</dt>
                     <dd className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-background/55">{v}</dd>
                   </div>
                 ))}
@@ -118,7 +117,7 @@ export default async function HomePage() {
             <Reveal delay={240} className="relative">
               <div
                 aria-hidden
-                className="absolute -left-5 -top-7 z-20 flex h-28 w-28 -rotate-[14deg] flex-col items-center justify-center rounded-full border-2 border-copper bg-ink text-center shadow-elev-lg"
+                className="absolute left-3 top-3 z-20 flex h-24 w-24 -rotate-[14deg] flex-col items-center justify-center rounded-full border-2 border-copper bg-ink text-center shadow-elev-lg sm:-left-5 sm:-top-7 sm:h-28 sm:w-28"
               >
                 <span className="absolute inset-2 rounded-full border border-dashed border-copper/40" />
                 <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-copper">Inspected</span>
@@ -126,36 +125,42 @@ export default async function HomePage() {
                 <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-copper">& Graded</span>
               </div>
 
-              <Link href={`/products/${featured.slug}`} className="group block">
-                <div className="relative aspect-[4/5] overflow-hidden bg-background/[0.04] ring-1 ring-background/15 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-1.5">
+              <Link href={`/products/${featured.slug}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
+                <div className="relative aspect-[4/5] overflow-hidden bg-background/[0.04] ring-1 ring-background/15 transition-transform duration-500 ease-out-expo group-hover:-translate-y-1.5">
                   {featured.image ? (
                     <Image
                       src={featured.image}
                       alt={featured.title}
                       fill
                       sizes="(max-width: 1024px) 100vw, 45vw"
-                      className="object-cover transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
+                      className="object-cover transition-transform duration-800 ease-out-expo group-hover:scale-105"
                       priority
+                      fetchPriority="high"
+                      decoding="async"
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="font-heading text-[9rem] text-background/[0.05] transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
+                      <span className="font-heading text-[9rem] text-background/[0.05] transition-transform duration-800 ease-out-expo group-hover:scale-105">
                         OT
                       </span>
                     </div>
                   )}
                   <span aria-hidden className="absolute right-4 top-4 h-7 w-7 border-r-2 border-t-2 border-copper" />
-                  <div className="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-ink via-ink/80 to-transparent px-6 pb-6 pt-20">
+                  <div className="absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-ink via-ink/90 to-transparent px-6 pb-6 pt-24">
                     <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
                       <span>Lot of the week</span>
-                      <span aria-hidden className="h-1 w-1 rounded-full bg-copper" />
-                      <span>{featured.sku}</span>
+                      {featured.sku || featured.brand || featured.category ? (
+                        <>
+                          <span aria-hidden className="h-1 w-1 rounded-full bg-copper" />
+                          <span className="truncate text-background/80">{featured.sku ?? featured.brand ?? featured.category}</span>
+                        </>
+                      ) : null}
                     </div>
                     <h2 className="font-heading text-2xl font-medium leading-snug text-background">{featured.title}</h2>
                     <div className="flex items-center gap-3 pt-1">
-                      <span className="font-heading text-xl font-semibold text-background">${featured.price.toLocaleString()}</span>
+                      <span className="font-heading text-xl font-semibold tabular-nums text-background">${featured.price.toLocaleString()}</span>
                       {featured.compareAt ? (
-                        <span className="font-mono text-xs text-background/50 line-through">${featured.compareAt.toLocaleString()}</span>
+                        <span className="font-mono text-xs tabular-nums text-background/50 line-through">${featured.compareAt.toLocaleString()}</span>
                       ) : null}
                       <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-copper">
                         View dossier
@@ -211,7 +216,7 @@ export default async function HomePage() {
           </div>
           <Link
             href="/products"
-            className="group hidden items-center gap-2 border-b border-ink/20 pb-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:border-copper hover:text-ink sm:inline-flex"
+            className="group hidden items-center gap-2 border-b border-ink/20 pb-1 font-mono text-[11px] uppercase tracking-[0.18em] text-slate transition-colors hover:border-copper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper sm:inline-flex"
           >
             View all
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" aria-hidden />
@@ -220,6 +225,7 @@ export default async function HomePage() {
         <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-3 lg:grid-cols-4">
           {floor.map((item, i) => (
             <Reveal key={item.id} delay={(i % 4) * 90}>
+              {/* Below the hero fold — lazy so the LCP hero keeps the bandwidth. */}
               <ProductCard item={item} />
             </Reveal>
           ))}
@@ -238,7 +244,7 @@ export default async function HomePage() {
               <Reveal key={c.title} delay={i * 90}>
                 <Link
                   href={c.href}
-                  className="group flex aspect-[5/4] flex-col justify-between bg-background/[0.04] p-7 ring-1 ring-background/15 transition-all duration-300 hover:bg-background/[0.07] hover:ring-copper"
+                  className="group flex aspect-[5/4] flex-col justify-between bg-background/[0.04] p-7 ring-1 ring-background/15 transition-all duration-300 hover:bg-background/[0.07] hover:ring-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
                 >
                   <span className="font-mono text-xs text-copper">{c.no}</span>
                   <div>
@@ -274,8 +280,8 @@ export default async function HomePage() {
             {categories.map((cat, i) => (
               <Reveal key={cat.slug} delay={(i % 2) * 70}>
                 <Link
-                  href={`/categories/${cat.slug}`}
-                  className="group flex items-baseline justify-between border-b border-rule py-6 transition-colors hover:border-ink"
+                  href={`/products?category=${cat.slug}`}
+                  className="group flex items-baseline justify-between border-b border-rule py-6 transition-colors hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper"
                 >
                   <span className="flex items-baseline gap-4">
                     <span className="font-mono text-xs text-slate/45">{String(i + 1).padStart(2, "0")}</span>
@@ -284,7 +290,7 @@ export default async function HomePage() {
                     </span>
                   </span>
                   <span className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-slate/55">
-                    {String(cat.count).padStart(2, "0")} items
+                    {cat.count != null ? `${String(cat.count).padStart(2, "0")} items` : "Browse"}
                     <ArrowUpRight
                       className="h-4 w-4 text-copper opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100"
                       aria-hidden
@@ -302,7 +308,7 @@ export default async function HomePage() {
         <div className="grid gap-x-10 gap-y-10 md:grid-cols-3">
           {services.map((svc, i) => (
             <Reveal key={svc.title} delay={i * 90}>
-              <Link href={svc.href} className="group block border-t-2 border-ink/10 pt-6 transition-colors hover:border-copper">
+              <Link href={svc.href} className="group block border-t-2 border-ink/10 pt-6 transition-colors hover:border-copper focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
                 <span className="font-mono text-xs text-copper">{svc.no}</span>
                 <h3 className="mt-3 font-heading text-2xl font-medium text-ink">{svc.title}</h3>
                 <p className="mt-2.5 text-sm leading-relaxed text-slate">{svc.body}</p>

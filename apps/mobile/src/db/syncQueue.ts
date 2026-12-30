@@ -43,9 +43,10 @@ export async function enqueueOperation(
   endpoint: string,
   method: SyncQueueRow['method'],
   body: unknown,
+  idempotencyKey?: string,
 ): Promise<string> {
   const db = await getDatabase();
-  const id = createLocalId('sync');
+  const id = idempotencyKey?.trim() || createLocalId('sync');
   await db.runAsync(
     `insert into sync_queue (id, operationType, endpoint, method, bodyJson, status, createdAt, lastError, organizationId, userId)
       values (?, ?, ?, ?, ?, 'pending', ?, null, ?, ?)`,

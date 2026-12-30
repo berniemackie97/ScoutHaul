@@ -5,6 +5,7 @@ import { MenusManager } from "./menus-manager";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Menus" };
 
 export default async function MenusPage() {
   const refused = await refusal("/settings/menus");

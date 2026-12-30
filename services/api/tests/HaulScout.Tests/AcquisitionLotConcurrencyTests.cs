@@ -40,7 +40,7 @@ public sealed class AcquisitionLotConcurrencyTests(PostgresFixture postgres)
         await db.SaveChangesAsync();
 
         AcquisitionLotDto lot = Assert.IsType<AcquisitionLotDto>(Assert.IsType<CreatedAtActionResult>(
-            (await new AcquisitionLotsController(db, new StubCurrentUser(org, user)).Create(LotRequest([first.Id]), CancellationToken.None)).Result).Value);
+            (await AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user)).Create(LotRequest([first.Id]), CancellationToken.None)).Result).Value);
         return (org, user, lot.Id, loose.Select(item => item.Id).ToArray());
     }
 
@@ -58,7 +58,7 @@ public sealed class AcquisitionLotConcurrencyTests(PostgresFixture postgres)
         ActionResult<AcquisitionLotDto>[] results = await Task.WhenAll(loose.Select(async itemId =>
         {
             await using HaulScoutDbContext db = postgres.NewContext(org);
-            return await new AcquisitionLotsController(db, new StubCurrentUser(org, user))
+            return await AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user))
                 .AddItems(lotId, new AddLotItemsRequest(null, [itemId]), CancellationToken.None);
         }));
 
@@ -76,12 +76,12 @@ public sealed class AcquisitionLotConcurrencyTests(PostgresFixture postgres)
 
         await using (HaulScoutDbContext attaching = postgres.NewContext(org))
         {
-            await new AcquisitionLotsController(attaching, new StubCurrentUser(org, user))
+            await AcquisitionLotsControllerFactory.Create(attaching, new StubCurrentUser(org, user))
                 .AddItems(lotId, new AddLotItemsRequest(null, [loose[0]]), CancellationToken.None);
         }
 
         await using HaulScoutDbContext editing = postgres.NewContext(org);
-        ActionResult<AcquisitionLotDto> stale = await new AcquisitionLotsController(editing, new StubCurrentUser(org, user))
+        ActionResult<AcquisitionLotDto> stale = await AcquisitionLotsControllerFactory.Create(editing, new StubCurrentUser(org, user))
             .Update(lotId, LotRequest(opened.Items.Select(item => item.InventoryItemId), opened.Version), CancellationToken.None);
 
         ObjectResult refused = Assert.IsType<ObjectResult>(stale.Result);
@@ -101,13 +101,13 @@ public sealed class AcquisitionLotConcurrencyTests(PostgresFixture postgres)
             db.InventoryItems.Add(other);
             await db.SaveChangesAsync();
             secondLot = Assert.IsType<AcquisitionLotDto>(Assert.IsType<CreatedAtActionResult>(
-                (await new AcquisitionLotsController(db, new StubCurrentUser(org, user)).Create(LotRequest([other.Id]), CancellationToken.None)).Result).Value).Id;
+                (await AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user)).Create(LotRequest([other.Id]), CancellationToken.None)).Result).Value).Id;
         }
 
         ActionResult<AcquisitionLotDto>[] results = await Task.WhenAll(new[] { firstLot, secondLot }.Select(async lotId =>
         {
             await using HaulScoutDbContext db = postgres.NewContext(org);
-            return await new AcquisitionLotsController(db, new StubCurrentUser(org, user))
+            return await AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user))
                 .AddItems(lotId, new AddLotItemsRequest(null, [loose[0]]), CancellationToken.None);
         }));
 

@@ -7,6 +7,7 @@ import { ExternalLink, GitMerge, PackageCheck, Truck, CheckCheck } from "lucide-
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, formatCurrency } from "@overhaul/ui";
 import { When } from "@/components/when";
+import { useConfirm } from "@/components/confirm-dialog";
 import { paymentNote, stageLabel, stageVariant, trackingHref } from "@/features/orders/order-presentation";
 import { advanceOrders, mergeOrders, type BulkStep, type MergeOrdersResult } from "./actions";
 
@@ -23,15 +24,22 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<MergeOrdersResult | null>(null);
   const [pending, startTransition] = useTransition();
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const [stageOverrides, setStageOverrides] = useState<Record<string, string>>({});
+  const { confirm, dialog } = useConfirm();
+  const visible = useMemo(
+    () => orders.filter((order) => !order.id || !hiddenIds.has(order.id)).map((order) => (order.id && stageOverrides[order.id] ? { ...order, stage: stageOverrides[order.id] } : order)),
+    [orders, hiddenIds, stageOverrides],
+  );
 
   const selectedOrders = useMemo(
-    () => orders.filter((order) => order.id && selected.has(order.id)),
-    [orders, selected],
+    () => visible.filter((order) => order.id && selected.has(order.id)),
+    [visible, selected],
   );
   // Merging across channels would fabricate an order that never existed on any marketplace.
   const sameChannel = new Set(selectedOrders.map((order) => order.channel ?? "Storefront")).size <= 1;
   const canMerge = selectedOrders.length >= 2 && sameChannel;
-  const allSelected = orders.length > 0 && orders.every((order) => order.id && selected.has(order.id));
+  const allSelected = visible.length > 0 && visible.every((order) => order.id && selected.has(order.id));
 
   function toggle(id: string) {
     setResult(null);
@@ -45,7 +53,7 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
 
   function toggleAll() {
     setResult(null);
-    setSelected(allSelected ? new Set() : new Set(orders.map((order) => order.id!).filter(Boolean)));
+    setSelected(allSelected ? new Set() : new Set(visible.map((order) => order.id!).filter(Boolean)));
   }
 
   function finish(next: MergeOrdersResult) {
@@ -56,21 +64,42 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
     }
   }
 
-  function merge() {
+  async function merge() {
     if (!canMerge) return;
     const count = selectedOrders.length;
-    if (!window.confirm(`Merge ${count} orders into one? Their lines and sales move onto the oldest order; the others are removed. This cannot be undone.`)) {
-      return;
-    }
-    startTransition(async () => finish(await mergeOrders(selectedOrders.map((order) => order.id!))));
+    const ok = await confirm({
+      title: `Merge ${count} orders into one?`,
+      description: "Their lines and sales move onto the oldest order; the others are removed. This cannot be undone.",
+      confirmLabel: "Merge",
+      destructive: true,
+    });
+    if (!ok) return;
+    const ids = selectedOrders.map((order) => order.id!);
+    const oldest = [...selectedOrders].sort((left, right) => (left.createdAt ?? "").localeCompare(right.createdAt ?? ""))[0]?.id;
+    setHiddenIds((current) => new Set([...current, ...ids.filter((id) => id !== oldest)]));
+    startTransition(async () => {
+      const next = await mergeOrders(ids);
+      if (!next.ok) setHiddenIds(new Set());
+      finish(next);
+    });
   }
 
   function advance(step: BulkStep) {
     const targets = selectedOrders.map((order) => ({ id: order.id!, orderNumber: order.orderNumber ?? order.id! }));
-    startTransition(async () => finish(await advanceOrders(targets, step)));
+    const nextStage = step === "markPacked" ? "ToShip" : step === "markShipped" ? "InTransit" : "Delivered";
+    setStageOverrides((current) => {
+      const next = { ...current };
+      for (const target of targets) next[target.id] = nextStage;
+      return next;
+    });
+    startTransition(async () => {
+      const next = await advanceOrders(targets, step);
+      if (!next.ok) setStageOverrides({});
+      finish(next);
+    });
   }
 
-  if (orders.length === 0) {
+  if (visible.length === 0) {
     return (
       <div className="bg-muted/20 text-muted-foreground rounded-xl border border-dashed p-12 text-center text-sm">
         {emptyLabel}
@@ -80,6 +109,7 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
 
   return (
     <div className="space-y-3">
+      {dialog}
       {(selected.size > 0 || result) && (
         <div className="bg-card sticky top-2 z-10 flex flex-col gap-3 rounded-xl border p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 text-sm">
@@ -116,7 +146,7 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
                   aria-label="Select every order on this page"
                   checked={allSelected}
                   onChange={toggleAll}
-                  className="border-input h-4 w-4 rounded"
+                  className="border-input focus-visible:ring-ring h-4 w-4 rounded focus-visible:outline-none focus-visible:ring-2"
                 />
               </th>
               <th className="px-4 py-3 font-medium">Order</th>
@@ -128,7 +158,7 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
             </tr>
           </thead>
           <tbody className="divide-y">
-            {orders.map((order) => {
+            {visible.map((order) => {
               const payment = paymentNote(order.paymentStatus);
               const href = trackingHref(order.shippingCarrier, order.trackingNumber, order.trackingUrl);
               const extra = (order.itemCount ?? 0) - 1;
@@ -140,7 +170,7 @@ export function OrdersTable({ orders, emptyLabel }: { orders: OrderRow[]; emptyL
                       aria-label={`Select order ${order.orderNumber}`}
                       checked={Boolean(order.id && selected.has(order.id))}
                       onChange={() => order.id && toggle(order.id)}
-                      className="border-input mt-0.5 h-4 w-4 rounded"
+                      className="border-input focus-visible:ring-ring mt-0.5 h-4 w-4 rounded focus-visible:outline-none focus-visible:ring-2"
                     />
                   </td>
                   <td className="max-w-[360px] p-0">

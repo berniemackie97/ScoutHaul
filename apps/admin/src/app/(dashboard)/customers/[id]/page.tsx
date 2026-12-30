@@ -7,6 +7,7 @@ import { CustomerEditor } from "./customer-editor";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Customer" };
 
 
 const orderStatusVariant = (status: string | undefined) => {

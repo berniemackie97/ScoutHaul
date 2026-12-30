@@ -1,11 +1,10 @@
 import { CartWorkspace } from "@/components/store/cart-workspace";
+import { getInitialCart } from "@/lib/cart-server";
 
-export const metadata = { title: "Checkout",
-  robots: { index: false, follow: true },
-};
+export const metadata = { title: "Checkout", robots: { index: false, follow: true } };
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
-export default function Page() {
-  return <CartWorkspace mode="checkout" />;
+export default async function Page() {
+  const initialCart = await getInitialCart();
+  return <CartWorkspace mode="checkout" initialCart={initialCart} />;
 }

@@ -16,8 +16,10 @@ namespace HaulScout.Api.Authorization;
 /// how the portal's search shipped returning no records at all.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class RequireOrganizationMemberAttribute : Attribute, IAsyncAuthorizationFilter
+public sealed class RequireOrganizationMemberAttribute : Attribute, IAsyncAuthorizationFilter, IOrganizationGate
 {
+    public string? RequiredPermission => null;
+
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         if (context.ActionDescriptor.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any())

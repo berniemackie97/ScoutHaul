@@ -48,21 +48,20 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   }, []);
 
   const isDark = mode === 'dark' || (mode === 'system' && systemScheme === 'dark');
-  const activeColors = isDark ? darkColors : lightColors;
-  const activeShadows = isDark ? darkShadows : shadows;
-  const activeTones = useMemo(() => buildToneColors(activeColors), [isDark]);
 
-  const value = useMemo<ThemeContextValue>(
-    () => ({
+  const value = useMemo<ThemeContextValue>(() => {
+    const activeColors = isDark ? darkColors : lightColors;
+    const activeShadows = isDark ? darkShadows : shadows;
+    const activeTones = buildToneColors(activeColors);
+    return {
       colors: activeColors,
       tones: activeTones,
       shadows: activeShadows,
       isDark,
       mode,
       setMode,
-    }),
-    [isDark, mode, setMode],
-  );
+    };
+  }, [isDark, mode, setMode]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

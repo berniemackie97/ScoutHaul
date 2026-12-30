@@ -7,13 +7,14 @@ import { useRouter } from "next/navigation";
 import { Check, Pencil, Plug, Power, Trash2, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Textarea } from "@overhaul/ui";
+import { NativeSelect } from "@/components/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
 import { saveChannelAccount, setChannelActive, deleteChannelAccount, type ChannelActionResult } from "./actions";
 
 type Account = components["schemas"]["ChannelAccountDto"];
 type ChannelOption = components["schemas"]["SaleChannelOptionDto"];
 
 const initial: ChannelActionResult = { ok: false, message: "" };
-const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
 function SubmitButton({ editing }: { editing: boolean }) {
   const { pending } = useFormStatus();
@@ -27,6 +28,7 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
   const [selectedChannel, setSelectedChannel] = useState("");
   const [pending, startTransition] = useTransition();
   const [rowMessage, setRowMessage] = useState<ChannelActionResult | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   const listable = channels.filter((option) => option.value);
   const groups = useMemo(() => {
@@ -60,6 +62,7 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
 
   return (
     <div className="space-y-6">
+      {dialog}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">{editing ? `Edit ${editing.displayName}` : "Connect a channel"}</CardTitle>
@@ -73,14 +76,13 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
             {editing?.id && <input type="hidden" name="id" value={editing.id} />}
             <div className="space-y-2">
               <Label htmlFor="channel">Channel</Label>
-              <select
+              <NativeSelect
                 id="channel"
                 name="channel"
                 aria-label="Channel"
                 required
                 defaultValue={editing?.channel ?? ""}
                 onChange={(event) => setSelectedChannel(event.target.value)}
-                className={selectClass}
               >
                 <option value="">Select a channel…</option>
                 {[...groups.entries()].map(([group, options]) => (
@@ -92,7 +94,7 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
                     ))}
                   </optgroup>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="space-y-2">
               <Label htmlFor="displayName">Account name</Label>
@@ -104,14 +106,14 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
             </div>
             <div className="space-y-2">
               <Label htmlFor="defaultFeeProfileId">Default fee profile</Label>
-              <select id="defaultFeeProfileId" name="defaultFeeProfileId" aria-label="Default fee profile" defaultValue={editing?.defaultFeeProfileId ?? ""} className={selectClass}>
+              <NativeSelect id="defaultFeeProfileId" name="defaultFeeProfileId" aria-label="Default fee profile" defaultValue={editing?.defaultFeeProfileId ?? ""}>
                 <option value="">Channel default</option>
                 {feeProfiles.map((profile) => (
                   <option key={profile.id} value={profile.id ?? ""}>
                     {profile.label}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" name="isActive" value="true" defaultChecked={editing ? editing.isActive : true} />
@@ -183,7 +185,14 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
                       type="button"
                       disabled={pending}
                       onClick={() => {
-                        if (confirm(`Remove ${account.displayName}? This can't be undone.`)) runRow(() => deleteChannelAccount(account.id!));
+                        void confirm({
+                          title: `Remove ${account.displayName}?`,
+                          description: "This can't be undone.",
+                          confirmLabel: "Remove",
+                          destructive: true,
+                        }).then((ok) => {
+                          if (ok) runRow(() => deleteChannelAccount(account.id!));
+                        });
                       }}
                       className="text-muted-foreground hover:text-destructive rounded-md p-2 disabled:opacity-40"
                       title="Delete"

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
-import { getCategories } from "@/lib/catalog";
+import { getCategoriesStrict } from "@/lib/catalog";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "Categories",
@@ -12,7 +12,7 @@ export const metadata = {
 };
 
 export default async function CategoriesPage() {
-  const categories = await getCategories();
+  const categories = await getCategoriesStrict();
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-12 md:py-16">
@@ -23,7 +23,7 @@ export default async function CategoriesPage() {
             Departments
           </h1>
         </div>
-        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-slate/60">
+        <span className="font-mono text-[11px] uppercase tabular-nums tracking-[0.18em] text-slate/60">
           {categories.length} departments
         </span>
       </Reveal>
@@ -33,7 +33,7 @@ export default async function CategoriesPage() {
           <Reveal key={cat.slug} delay={(i % 2) * 70}>
             <Link
               href={`/products?category=${cat.slug}`}
-              className="group flex items-baseline justify-between border-b border-rule py-6 transition-colors hover:border-ink"
+              className="group flex items-baseline justify-between border-b border-rule py-6 transition-colors hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper"
             >
               <span className="flex items-baseline gap-4">
                 <span className="font-mono text-xs text-slate/45">{String(i + 1).padStart(2, "0")}</span>
@@ -41,8 +41,8 @@ export default async function CategoriesPage() {
                   {cat.name}
                 </span>
               </span>
-              <span className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-slate/55">
-                {String(cat.count).padStart(2, "0")} items
+              <span className="flex items-center gap-3 font-mono text-[11px] uppercase tabular-nums tracking-[0.18em] text-slate/55">
+                {cat.count != null ? `${String(cat.count).padStart(2, "0")} items` : "Browse"}
                 <ArrowUpRight
                   className="h-4 w-4 text-copper opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100"
                   aria-hidden

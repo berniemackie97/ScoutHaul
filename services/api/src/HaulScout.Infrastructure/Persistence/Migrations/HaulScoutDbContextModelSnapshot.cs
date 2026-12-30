@@ -901,6 +901,9 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiresAt");
@@ -1272,9 +1275,6 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
                     b.Property<long>("OriginalByteSize")
                         .HasColumnType("bigint");
 
-                    b.Property<byte[]>("OriginalBytes")
-                        .HasColumnType("bytea");
-
                     b.Property<string>("OriginalFileName")
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
@@ -1292,9 +1292,6 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("ThumbnailByteSize")
                         .HasColumnType("bigint");
-
-                    b.Property<byte[]>("ThumbnailBytes")
-                        .HasColumnType("bytea");
 
                     b.Property<string>("ThumbnailObjectKey")
                         .HasMaxLength(400)
@@ -1315,6 +1312,22 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
                         .HasFilter("\"SourceUrl\" IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "InventoryItemId", "SortOrder");
+
+                    b.ToTable("InventoryPhotos", (string)null);
+                });
+
+            modelBuilder.Entity("HaulScout.Domain.Entities.InventoryPhotoContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("OriginalBytes")
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("ThumbnailBytes")
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
 
                     b.ToTable("InventoryPhotos", (string)null);
                 });
@@ -5118,6 +5131,15 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("HaulScout.Domain.Entities.InventoryPhotoContent", b =>
+                {
+                    b.HasOne("HaulScout.Domain.Entities.InventoryPhoto", null)
+                        .WithOne("Content")
+                        .HasForeignKey("HaulScout.Domain.Entities.InventoryPhotoContent", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HaulScout.Domain.Entities.Listing", b =>
                 {
                     b.HasOne("HaulScout.Domain.Entities.InventoryItem", "InventoryItem")
@@ -5898,6 +5920,12 @@ namespace HaulScout.Infrastructure.Persistence.Migrations
                     b.Navigation("Sales");
 
                     b.Navigation("StoreListing");
+                });
+
+            modelBuilder.Entity("HaulScout.Domain.Entities.InventoryPhoto", b =>
+                {
+                    b.Navigation("Content")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HaulScout.Domain.Entities.Order", b =>

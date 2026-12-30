@@ -35,7 +35,7 @@ public interface IChannelCoverageStore
     Task<bool> IsClaimedAsync(
         Guid organizationId, Guid accountId, string externalListingId, Guid exceptItemId, CancellationToken cancellationToken);
 
-    /// <summary>One photo, bytes or object key included.</summary>
+    /// <summary>What one photo's full-size image is read from: its bytes or its object key.</summary>
     Task<InventoryPhoto?> FindPhotoAsync(Guid organizationId, Guid itemId, Guid photoId, CancellationToken cancellationToken);
 
     void Add(ListingTask task);

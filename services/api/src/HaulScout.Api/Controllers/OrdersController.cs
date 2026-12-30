@@ -46,6 +46,11 @@ public sealed class OrdersController(OrdersWorkflowService orders) : HaulScoutCo
         return ToActionResult(result);
     }
 
+    /// <summary>The order with the returns, refunds and corrections of every line.</summary>
+    [HttpGet("{id:guid}/workspace")]
+    public async Task<ActionResult<OrderWorkspaceDto>> GetWorkspace(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await orders.GetWorkspaceAsync(id, cancellationToken));
+
     [HttpPatch("{id:guid}/status")]
     public async Task<ActionResult<OrderDetailDto>> UpdateStatus(
         Guid id,

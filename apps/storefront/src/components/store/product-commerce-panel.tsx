@@ -138,7 +138,7 @@ export function ProductCommercePanel({
             type="button"
             onClick={addToCart}
             disabled={adding || checkingOut}
-            className="group flex-1 bg-copper px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-transform duration-300 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group flex-1 bg-copper px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-background transition-transform duration-300 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-60"
           >
             {adding ? <Spinner label="Adding" /> : "Add to cart"}
           </button>
@@ -146,7 +146,7 @@ export function ProductCommercePanel({
             type="button"
             onClick={buyNow}
             disabled={adding || checkingOut}
-            className="flex-1 border border-ink/25 px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-copper hover:text-copper disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex-1 border border-ink/25 px-6 py-3.5 text-sm font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-copper hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper disabled:cursor-not-allowed disabled:opacity-60"
           >
             {checkingOut ? <Spinner label="Opening checkout" /> : "Buy now"}
           </button>
@@ -167,14 +167,14 @@ export function ProductCommercePanel({
             }
             setAuthOpen(true);
           }}
-          className="w-full border border-rule px-6 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-copper hover:text-copper"
+          className="w-full border border-rule px-6 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-copper hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
         >
           {isCustomerSignedIn ? (offerOpen ? "Close offer form" : "Make an offer") : "Sign in / register to make an offer"}
         </button>
       ) : null}
 
       {message ? (
-        <div className="flex items-center gap-2 border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" aria-live="polite" className="flex items-center gap-2 border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800">
           <CheckCircle2 className="h-4 w-4" aria-hidden />
           {message}{" "}
           <a href={cartHref} className="font-semibold underline underline-offset-4">
@@ -182,14 +182,14 @@ export function ProductCommercePanel({
           </a>
         </div>
       ) : null}
-      {error ? <div className="border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
       {offerOpen ? (
         <form onSubmit={submitOffer} className="space-y-4 border border-rule bg-surface p-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-copper">Offer on</p>
             <p className="mt-1 font-heading text-lg text-ink">{title}</p>
-            <p className="text-sm text-slate">Current price: {money(price)}</p>
+            <p className="text-sm tabular-nums text-slate">Current price: {money(price)}</p>
             <p className="mt-2 text-xs text-slate">Customer sign-in required. No password needed.</p>
           </div>
           <div>
@@ -300,7 +300,7 @@ function Field({
         max={max}
         step={step}
         defaultValue={defaultValue}
-        className="mt-1 w-full border border-rule bg-background px-3 py-2 text-sm text-ink outline-none transition-colors focus:border-copper"
+        className="mt-1 w-full border border-rule bg-background px-3 py-2 text-sm tabular-nums text-ink outline-none transition-colors focus:border-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
       />
     </label>
   );

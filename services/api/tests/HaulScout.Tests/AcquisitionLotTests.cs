@@ -36,7 +36,7 @@ public class AcquisitionLotTests
         HaulScoutDbContext db = new(options, tenant);
         db.Organizations.Add(new Organization { Id = org, Name = "Overhaul Trading Company" });
         db.SaveChanges();
-        AcquisitionLotsController controller = new(db, new StubCurrentUser(org, user));
+        AcquisitionLotsController controller = AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user));
         return (db, controller, org);
     }
 
@@ -70,6 +70,29 @@ public class AcquisitionLotTests
         Assert.Equal(0m, lot.TotalAllocatedCost);
         // A single purchase expense captures the full landed cost even before itemizing.
         Assert.Equal(60m, db.Expenses.Single(expense => expense.AcquisitionLotId == lot.Id).Amount);
+    }
+
+    [Fact]
+    public async Task Refusals_keep_their_status_and_words()
+    {
+        (HaulScoutDbContext db, AcquisitionLotsController controller, Guid org) = NewController();
+        UpsertAcquisitionLotRequest valid = LotRequest(AcquisitionLotAllocationMethod.Equal, 10m);
+        AcquisitionLotDto lot = Value(await controller.Create(
+            LotRequest(AcquisitionLotAllocationMethod.Equal, 10m, new AcquisitionLotItemInputDto(SeedItem(db, org, "Lamp"))), default));
+
+        Assert.IsType<NotFoundResult>((await controller.Get(Guid.NewGuid(), default)).Result);
+        Assert.Equal("No matching record.", ProblemAssert.Missing(await controller.Update(Guid.NewGuid(), valid, default), "not_found").Detail);
+        Assert.Equal("No matching record.", ProblemAssert.Missing(
+            await controller.AddItems(Guid.NewGuid(), new AddLotItemsRequest([new NewLotItemDto("New")]), default), "not_found").Detail);
+        Assert.Equal("One or more inventory items were not found.", ProblemAssert.Missing(
+            await controller.Create(LotRequest(AcquisitionLotAllocationMethod.Equal, 10m, new AcquisitionLotItemInputDto(Guid.NewGuid())), default)).Detail);
+        Assert.Equal("Acquisition lot name is required.", ProblemAssert.Invalid(await controller.Create(valid with { Name = " " }, default)).Detail);
+        Assert.Equal("Provide at least one item to add to the lot.", ProblemAssert.Invalid(
+            await controller.AddItems(lot.Id, new AddLotItemsRequest(null), default)).Detail);
+        Assert.Equal("This lot changed since you opened it. Reload to see the latest.", ProblemAssert.Blocked(
+            await controller.Update(lot.Id, valid with { ExpectedVersion = Guid.NewGuid() }, default), "conflict").Detail);
+        Assert.StartsWith("These items already belong to an acquisition lot:", ProblemAssert.Blocked(
+            await controller.Create(LotRequest(AcquisitionLotAllocationMethod.Equal, 10m, new AcquisitionLotItemInputDto(lot.Items[0].InventoryItemId)), default)).Detail);
     }
 
     [Fact]

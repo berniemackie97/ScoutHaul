@@ -9,7 +9,7 @@ export function NativeSelect({ className, ...props }: SelectHTMLAttributes<HTMLS
       <select
         {...props}
         className={cn(
-          "border-input bg-background focus:ring-ring h-10 w-full appearance-none rounded-lg border pl-3 pr-9 text-sm focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "border-input bg-background focus-visible:ring-ring h-10 w-full appearance-none rounded-lg border pl-3 pr-9 text-sm focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
       />

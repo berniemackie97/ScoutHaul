@@ -32,6 +32,11 @@ const needs = (...keys: Permission[]): Requirement => ({ all: keys });
  * the list inline, and the palette would otherwise have needed a second copy that drifted the first
  * time a page was added or renamed. `keywords` are the other words someone might type for a page —
  * nobody searches "Consignments" when what they mean is "stuff I'm selling for a friend".
+ *
+ * Marketplace work used to be split across Commerce (Channels) and Data (Sync, Imports), which made
+ * "where is this listed" and "how do sales get in" look like two products. They sit together now.
+ * Coverage stays a page under Channels rather than a second sidebar entry: it is the same listings
+ * question, asked of every item.
  */
 export const navGroups: NavGroup[] = [
   {
@@ -48,7 +53,14 @@ export const navGroups: NavGroup[] = [
       { name: "Orders", href: "/orders", icon: ShoppingCart, keywords: ["sales", "sold", "ship", "pack", "fulfil"], requires: needs(permission.orders) },
       { name: "Offers", href: "/offers", icon: Handshake, keywords: ["bids", "best offer", "negotiate"], requires: needs(permission.orders) },
       { name: "Customers", href: "/customers", icon: Users, keywords: ["buyers", "people", "contacts"], requires: needs(permission.orders) },
-      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "cross-list", "crosspost", "listings", "coverage", "mercari"], requires: needs(permission.listings) },
+    ],
+  },
+  {
+    label: "Marketplaces",
+    items: [
+      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "cross-list", "crosspost", "listings", "coverage", "mercari", "where listed"], requires: needs(permission.listings) },
+      { name: "Sync", href: "/sync", icon: RefreshCw, keywords: ["extension", "browser", "scan", "ebay sales", "automatic", "schedule", "marketplace"], requires: needs(permission.listings) },
+      { name: "Imports", href: "/imports", icon: FileSpreadsheet, keywords: ["csv", "upload", "ebay report", "history", "marketplace"] },
     ],
   },
   {
@@ -58,13 +70,6 @@ export const navGroups: NavGroup[] = [
       { name: "Repairs", href: "/repairs", icon: Wrench, keywords: ["bench", "broken", "untested", "fix"], requires: needs(permission.inventory) },
       { name: "Consignments", href: "/consignments", icon: HandCoins, keywords: ["consignor", "on behalf"], requires: needs(permission.inventory) },
       { name: "Suppliers", href: "/suppliers", icon: Truck, keywords: ["sources", "vendors", "where from"], requires: needs(permission.finance) },
-    ],
-  },
-  {
-    label: "Data",
-    items: [
-      { name: "Sync", href: "/sync", icon: RefreshCw, keywords: ["extension", "browser", "scan", "ebay sales", "automatic", "schedule"], requires: needs(permission.listings) },
-      { name: "Imports", href: "/imports", icon: FileSpreadsheet, keywords: ["csv", "upload", "ebay report", "history"] },
     ],
   },
   {

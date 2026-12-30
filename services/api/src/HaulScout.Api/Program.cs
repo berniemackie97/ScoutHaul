@@ -1,13 +1,12 @@
-using HaulScout.Api.Controllers;
 using HaulScout.Infrastructure.Orders;
 using HaulScout.Infrastructure.Storefront;
 using System.IO.Compression;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.ResponseCompression;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using HaulScout.Api;
@@ -91,58 +90,26 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 
-// ── Rate Limiting ────────────────────────────────────────────────
-builder.Services.AddRateLimiter(options =>
+// ── Client address ───────────────────────────────────────────────
+// The host's edge proxy is the only hop trusted. Its address is not fixed, so the limit is on hops, not networks:
+// anything a caller puts in X-Forwarded-For itself sits further left and is ignored.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-    // Pairing is the one anonymous sync endpoint, and a pairing code is short enough to type, so
-    // guesses are held to a handful a minute per address.
-    options.AddPolicy(SyncAgentAuthDefaults.PairingRateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 10,
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-        }));
-
-    options.AddPolicy(AppraisalsController.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey: context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? context.User?.FindFirst("sub")?.Value
-            ?? context.Connection.RemoteIpAddress?.ToString()
-            ?? "anonymous",
-        factory: _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = builder.Configuration.GetValue("RateLimiting:AppraisalPermitLimit", 20),
-            Window = TimeSpan.FromMinutes(1),
-            QueueLimit = 0,
-        }));
-
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-    {
-        string partitionKey = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? context.User?.FindFirst("sub")?.Value
-            ?? context.Connection.RemoteIpAddress?.ToString()
-            ?? "anonymous";
-
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: partitionKey,
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100),
-                Window = TimeSpan.FromSeconds(builder.Configuration.GetValue("RateLimiting:WindowSeconds", 60)),
-                QueueLimit = 0,
-            });
-    });
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
 });
+
+// ── Rate Limiting ────────────────────────────────────────────────
+builder.Services.AddApiRateLimiting();
 
 // ── CORS ─────────────────────────────────────────────────────────
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Default", policy =>
     {
-        policy.AllowAnyHeader().AllowAnyMethod();
+        policy.AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Retry-After");
 
         if (builder.Environment.IsDevelopment())
         {
@@ -176,6 +143,9 @@ if (photoRepairCommand)
     await PhotoMetadataRepairCommand.RunAsync(app.Services, app.Logger, args[1..], CancellationToken.None);
     return;
 }
+
+// First, so HTTPS handling and rate limits see the caller rather than the proxy.
+app.UseForwardedHeaders();
 
 // ── Exception Handling ───────────────────────────────────────────
 if (!app.Environment.IsDevelopment())
@@ -220,8 +190,9 @@ else
 }
 
 // ── Middleware Pipeline ──────────────────────────────────────────
+// CORS precedes the rate limiter so a browser can read a 429; authentication does too, so people are limited by who
+// they are rather than by a shared address.
 app.UseResponseCompression();
-app.UseRateLimiter();
 app.UseCors("Default");
 app.Use(async (context, next) =>
 {
@@ -248,6 +219,7 @@ app.Use(async (context, next) =>
     }
 });
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<IdempotencyMiddleware>();
 

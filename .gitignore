@@ -30,6 +30,7 @@ out/
 coverage/
 !apps/*/src/**/coverage/
 test-results/
+**/TestResults/
 playwright-report/
 .playwright-cli/
 *.tsbuildinfo

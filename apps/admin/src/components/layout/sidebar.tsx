@@ -120,9 +120,9 @@ export function Sidebar({
                     href={item.href}
                     onClick={onClose}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
-                        ? "bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-100"
+                        ? "bg-brand-100 text-brand-700"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                       collapsed && "lg:justify-center lg:px-2"
                     )}

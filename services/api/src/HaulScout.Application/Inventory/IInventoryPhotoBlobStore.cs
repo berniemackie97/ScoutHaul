@@ -30,7 +30,8 @@ public interface IInventoryPhotoBlobStore
 {
     /// <summary>
     /// Puts a freshly processed image behind <paramref name="photo"/>, setting whichever of the byte columns or the
-    /// object keys this implementation uses. The caller saves the photo afterwards.
+    /// object keys this implementation uses. The caller saves the photo afterwards. A photo that already exists must
+    /// come with its content loaded, or images it holds in the database would be left behind.
     /// </summary>
     Task StoreAsync(InventoryPhoto photo, ProcessedPhoto processed, CancellationToken cancellationToken);
 

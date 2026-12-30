@@ -92,12 +92,14 @@ export default function ChannelsScreen() {
     group: option.group,
   })), [channelOptions]);
 
-  const feeProfiles = channelOptions.find((option) => option.value === channel)?.feeProfiles ?? [];
-  const feeProfileOptions: SelectOption[] = useMemo(() => feeProfiles.map((profile) => ({
-    value: profile.id,
-    label: profile.label,
-    description: profile.description,
-  })), [feeProfiles]);
+  const feeProfileOptions: SelectOption[] = useMemo(() => {
+    const feeProfiles = channelOptions.find((option) => option.value === channel)?.feeProfiles ?? [];
+    return feeProfiles.map((profile) => ({
+      value: profile.id,
+      label: profile.label,
+      description: profile.description,
+    }));
+  }, [channelOptions, channel]);
 
   function selectChannel(value: string) {
     setChannel(value);

@@ -11,20 +11,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ item
   const token = await getApiAccessToken();
   if (!token) return new Response(null, { status: 401, headers: { "Cache-Control": "private, no-store" } });
 
+  const ifNoneMatch = request.headers.get("If-None-Match");
   const result = await fetch(`${getApiBaseUrl()}/api/inventory/${itemId}/photos/${photoId}/${kind}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(ifNoneMatch ? { "If-None-Match": ifNoneMatch } : {}),
+    },
     cache: "no-store",
     signal: request.signal,
   });
+
+  const etag = result.headers.get("ETag");
+  const cacheControl = result.headers.get("Cache-Control") ?? "private, no-store";
+  const validators = {
+    "Cache-Control": cacheControl,
+    "X-Content-Type-Options": "nosniff",
+    ...(etag ? { ETag: etag } : {}),
+  };
+
+  if (result.status === 304) {
+    return new Response(null, { status: 304, headers: validators });
+  }
   if (!result.ok) {
-    return new Response(null, { status: result.status, headers: { "Cache-Control": "private, no-store" } });
+    return new Response(null, { status: result.status, headers: validators });
   }
 
   return new Response(result.body, {
     headers: {
+      ...validators,
       "Content-Type": result.headers.get("Content-Type") ?? "application/octet-stream",
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
     },
   });
 }

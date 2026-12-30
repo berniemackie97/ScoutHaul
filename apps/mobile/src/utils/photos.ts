@@ -15,18 +15,19 @@ type ItemPhotoRow = Omit<ItemPhoto, 'isHero'> & { isHero: number };
 
 let _photoDir: InstanceType<typeof import('expo-file-system').Directory> | null = null;
 
-function getPhotoDir() {
+async function getPhotoDir() {
   if (_photoDir) return _photoDir;
-  const { Directory, Paths } = require('expo-file-system') as typeof import('expo-file-system');
+  const { Directory, Paths } = await import('expo-file-system');
   _photoDir = new Directory(Paths.document, 'photos/');
   return _photoDir;
 }
 
-function ensurePhotoDir() {
-  const dir = getPhotoDir();
+async function ensurePhotoDir() {
+  const dir = await getPhotoDir();
   if (!dir.exists) {
     dir.create();
   }
+  return dir;
 }
 
 export async function pickPhoto(): Promise<string | null> {
@@ -54,11 +55,11 @@ export async function takePhoto(): Promise<string | null> {
 
 export async function savePhoto(inventoryItemId: string, sourceUri: string, isHero = false): Promise<ItemPhoto> {
   if (Platform.OS === 'web') throw new Error('Photo storage not available on web');
-  const { File } = require('expo-file-system') as typeof import('expo-file-system');
-  ensurePhotoDir();
+  const { File } = await import('expo-file-system');
+  const dir = await ensurePhotoDir();
   const id = createLocalId('photo');
   const ext = sourceUri.split('.').pop() ?? 'jpg';
-  const dest = new File(getPhotoDir(), `${id}.${ext}`);
+  const dest = new File(dir, `${id}.${ext}`);
   const source = new File(sourceUri);
   source.copy(dest);
 
@@ -94,7 +95,7 @@ export async function deletePhoto(id: string): Promise<void> {
   const row = await db.getFirstAsync<{ localUri: string }>(`SELECT localUri FROM item_photos WHERE id = ?`, [id]);
   if (row && Platform.OS !== 'web') {
     try {
-      const { File } = require('expo-file-system') as typeof import('expo-file-system');
+      const { File } = await import('expo-file-system');
       const file = new File(row.localUri);
       if (file.exists) file.delete();
     } catch {

@@ -8,12 +8,12 @@ checks:
     - id: template:dotnet:6bfafa0912be
       source: template:dotnet
       name: tests
-      run: dotnet test -c Release
+      run: dotnet test services/api/HaulScout.slnx -c Release
       requires: dotnet
     - id: template:dotnet:591075060de1
       source: template:dotnet
       name: format
-      run: dotnet format --verify-no-changes
+      run: dotnet format services/api/HaulScout.slnx --verify-no-changes
       requires: dotnet
 insults:
     mode: snarky

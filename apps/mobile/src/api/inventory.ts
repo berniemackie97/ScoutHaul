@@ -1,4 +1,4 @@
-import { apiRequest, uploadMultipart } from './client';
+import { apiRequest, uploadMultipart, type CallOptions } from './client';
 import type {
   DimensionUnit,
   InventoryAuthenticityStatus,
@@ -126,12 +126,53 @@ export type CreateIssueRequest = {
   isResolved: boolean;
 };
 
+export type InventoryLifecycleGroup = 'Active' | 'Sold' | 'Returned';
+
+export type InventoryBrowseParams = {
+  status?: InventoryStatus;
+  lifecycle?: InventoryLifecycleGroup;
+  includeArchived?: boolean;
+  search?: string;
+  needsBenchWork?: boolean;
+  sort?: string;
+  desc?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+export type InventoryBrowseResult = {
+  items: InventoryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
+function buildBrowseQuery(params: InventoryBrowseParams): string {
+  const qs = new URLSearchParams();
+  if (params.status) qs.set('status', params.status);
+  if (params.lifecycle) qs.set('lifecycle', params.lifecycle);
+  if (params.includeArchived) qs.set('includeArchived', 'true');
+  if (params.search?.trim()) qs.set('search', params.search.trim());
+  if (params.needsBenchWork) qs.set('needsBenchWork', 'true');
+  if (params.sort) qs.set('sort', params.sort);
+  if (params.desc !== undefined) qs.set('desc', String(params.desc));
+  if (params.page !== undefined) qs.set('page', String(params.page));
+  if (params.pageSize !== undefined) qs.set('pageSize', String(params.pageSize));
+  const query = qs.toString();
+  return query ? `/api/inventory/browse?${query}` : '/api/inventory/browse';
+}
+
 export const inventoryApi = {
-  list: () => apiRequest<InventoryItem[]>('/api/inventory'),
-  get: (id: string) => apiRequest<InventoryItem>(`/api/inventory/${id}`),
+  list: (options?: CallOptions) => apiRequest<InventoryItem[]>('/api/inventory', options),
+  browse: (params: InventoryBrowseParams = {}, options?: CallOptions) =>
+    apiRequest<InventoryBrowseResult>(buildBrowseQuery(params), options),
+  get: (id: string, options?: CallOptions) => apiRequest<InventoryItem>(`/api/inventory/${id}`, options),
   referenceData: () => apiRequest<InventoryReferenceData>('/api/inventory/reference-data'),
-  create: (body: CreateInventoryRequest) => apiRequest<InventoryItem>('/api/inventory', { method: 'POST', body }),
-  update: (id: string, body: CreateInventoryRequest) => apiRequest<InventoryItem>(`/api/inventory/${id}`, { method: 'PUT', body }),
+  create: (body: CreateInventoryRequest, idempotencyKey?: string) =>
+    apiRequest<InventoryItem>('/api/inventory', { method: 'POST', body, idempotencyKey }),
+  update: (id: string, body: CreateInventoryRequest, idempotencyKey?: string) =>
+    apiRequest<InventoryItem>(`/api/inventory/${id}`, { method: 'PUT', body, idempotencyKey }),
   archive: (id: string) => apiRequest<void>(`/api/inventory/${id}`, { method: 'DELETE' }),
   setExpectedPrice: (id: string, estimatedSalePrice: number) =>
     apiRequest<InventoryItem>(`/api/inventory/${id}/price`, { method: 'PATCH', body: { estimatedSalePrice } }),

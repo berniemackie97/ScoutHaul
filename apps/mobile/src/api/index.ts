@@ -55,6 +55,7 @@ export const api = {
 
   // Inventory
   inventory: inventoryApi.list,
+  browseInventory: inventoryApi.browse,
   inventoryItem: inventoryApi.get,
   inventoryReferenceData: inventoryApi.referenceData,
   createInventory: inventoryApi.create,

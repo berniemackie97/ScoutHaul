@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, PackagePlus, Search, TriangleAlert } from "lucide-react";
 import { formatCurrency } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import type { LineChoice } from "@/features/imports/reconcile-model";
 import type { PickerItem } from "@/app/api/inventory/picker/route";
 import { useServerSearch } from "./use-server-search";
@@ -177,12 +178,7 @@ function ItemRow({ option, selected }: { option: Extract<Option, { kind: "item" 
   const details = [item.status, item.code, typeof item.price === "number" ? formatCurrency(item.price) : null].filter(Boolean).join(" · ");
   return (
     <span className="flex items-start gap-2">
-      {item.thumbnailUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.thumbnailUrl} alt="" className="h-9 w-9 shrink-0 rounded object-cover" />
-      ) : (
-        <span className="bg-muted h-9 w-9 shrink-0 rounded" aria-hidden />
-      )}
+      <ItemPhoto src={item.thumbnailUrl} width={36} height={36} className="rounded" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate font-medium">{item.title}</span>

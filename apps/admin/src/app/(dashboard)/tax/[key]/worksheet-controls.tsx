@@ -4,6 +4,8 @@ import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Check, Copy, Printer } from "lucide-react";
 import { Button, Input, Label, Textarea } from "@overhaul/ui";
+import { NativeSelect } from "@/components/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
 import type { components } from "@overhaul/api-client";
 import {
   addAdjustment,
@@ -20,7 +22,6 @@ import {
 
 type Action = (previous: TaxActionResult, form: FormData) => Promise<TaxActionResult>;
 const initial: TaxActionResult = { ok: false, message: "" };
-const select = "border-input bg-background focus:ring-ring h-10 w-full rounded-lg border px-3 text-sm focus:outline-none focus:ring-2";
 
 export function CopyValue({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -49,20 +50,33 @@ export function PrintButton() {
   );
 }
 
-function Submit({ children, variant, confirm }: { children: ReactNode; variant?: "default" | "outline" | "destructive" | "ghost"; confirm?: string }) {
+function Submit({ children, variant, confirm: confirmMessage }: { children: ReactNode; variant?: "default" | "outline" | "destructive" | "ghost"; confirm?: string }) {
   const { pending } = useFormStatus();
+  const { confirm, dialog } = useConfirm();
   return (
-    <Button
-      type="submit"
-      size="sm"
-      variant={variant}
-      disabled={pending}
-      onClick={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault();
-      }}
-    >
-      {pending ? "Working…" : children}
-    </Button>
+    <>
+      {dialog}
+      <Button
+        type="submit"
+        size="sm"
+        variant={variant}
+        disabled={pending}
+        onClick={async (event) => {
+          if (!confirmMessage) return;
+          event.preventDefault();
+          const form = event.currentTarget.form;
+          const ok = await confirm({
+            title: confirmMessage,
+            description: "This cannot be undone from this screen.",
+            confirmLabel: "Remove",
+            destructive: true,
+          });
+          if (ok) form?.requestSubmit();
+        }}
+      >
+        {pending ? "Working…" : children}
+      </Button>
+    </>
   );
 }
 
@@ -116,11 +130,11 @@ export function FilingForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="method">How</Label>
-          <select id="method" name="method" defaultValue={filesElectronically ? "Electronic" : "Paper"} className={select}>
+          <NativeSelect id="method" name="method" defaultValue={filesElectronically ? "Electronic" : "Paper"} >
             <option value="Electronic">eServices (electronic)</option>
             <option value="Telefile" disabled={!telefileEligible}>Telefile 800-550-6713 (no tax due)</option>
             <option value="Paper">Paper (mailed)</option>
-          </select>
+          </NativeSelect>
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirmationNumber">Confirmation number</Label>
@@ -176,12 +190,12 @@ export function UseTaxForm({ periodKey, counties, defaultDate }: { periodKey: st
       </div>
       <div className="space-y-1">
         <Label htmlFor="useCounty">Used in</Label>
-        <select id="useCounty" name="county" defaultValue="" className={select}>
+        <NativeSelect id="useCounty" name="county" defaultValue="" >
           <option value="">Business county</option>
           {counties.map((county) => (
             <option key={county} value={county}>{county}</option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <Submit>Add to Line B</Submit>
       <details className="sm:col-span-5">
@@ -209,11 +223,11 @@ export function AdjustmentForm({ periodKey }: { periodKey: string }) {
     <ActionForm action={addAdjustment} hidden={{ periodKey }} className="grid gap-3 sm:grid-cols-[220px_1fr_130px_auto] sm:items-end">
       <div className="space-y-1">
         <Label htmlFor="adjustmentKind">Line</Label>
-        <select id="adjustmentKind" name="kind" className={select}>
+        <NativeSelect id="adjustmentKind" name="kind" >
           <option value="LawfulDeduction">6 · Lawful deduction</option>
           <option value="CreditOrEstimatedTaxPaid">8 · Est. tax paid / DOR credit memo</option>
           <option value="EstimatedTaxDue">9 · Est. tax due this month</option>
-        </select>
+        </NativeSelect>
       </div>
       <div className="space-y-1">
         <Label htmlFor="adjustmentDescription">Source</Label>
@@ -238,30 +252,30 @@ export function SaleDecisionForm({ sale, periodKey, counties }: { sale: Sale; pe
       <ActionForm action={saveSaleDecision} hidden={{ periodKey, saleId: sale.saleId ?? "" }} className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label>Delivered</Label>
-          <select name="destination" value={destination} onChange={(event) => setDestination(event.target.value)} className={select}>
+          <NativeSelect name="destination" value={destination} onChange={(event) => setDestination(event.target.value)} >
             <option value="FloridaCounty">In Florida</option>
             <option value="OutsideFlorida">Outside Florida (exempt)</option>
-          </select>
+          </NativeSelect>
         </div>
         {destination === "FloridaCounty" ? (
           <div className="space-y-1">
             <Label>County</Label>
-            <select name="county" defaultValue={sale.county ?? ""} required className={select}>
+            <NativeSelect name="county" defaultValue={sale.county ?? ""} required >
               <option value="" disabled>Choose the delivery county</option>
               {counties.map((county) => (
                 <option key={county} value={county}>{county}</option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         ) : <div />}
         <div className="space-y-1">
           <Label>Exemption</Label>
-          <select name="exemption" value={exemption} onChange={(event) => setExemption(event.target.value as typeof exemption)} className={select}>
+          <NativeSelect name="exemption" value={exemption} onChange={(event) => setExemption(event.target.value as typeof exemption)} >
             <option value="None">None (taxable)</option>
             <option value="Resale">Sale for resale (buyer&apos;s resale certificate)</option>
             <option value="ExemptOrganization">Exempt organization (DR-14)</option>
             <option value="Other">Other (explain in notes)</option>
-          </select>
+          </NativeSelect>
         </div>
         {exemption === "Resale" || exemption === "ExemptOrganization" ? (
           <div className="space-y-1">

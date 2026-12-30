@@ -71,36 +71,68 @@ public sealed class SaleQueryService(HaulScoutDbContext db, ICurrentUserContext 
                 || (item.GroupOrderReference != null && item.GroupOrderReference.ToLower().Contains(term)));
         }
 
-        List<Sale> filtered = await query.ToListAsync(cancellationToken);
-        SalesSummaryDto summary = Summarize(filtered);
+        int total = await query.CountAsync(cancellationToken);
+        SalesSummaryDto summary = await SummarizeAsync(query, cancellationToken);
 
-        IEnumerable<Sale> ordered = sort?.ToLowerInvariant() switch
+        IOrderedQueryable<Sale> ordered = sort?.ToLowerInvariant() switch
         {
-            "netprofit" => desc ? filtered.OrderByDescending(item => item.NetProfit) : filtered.OrderBy(item => item.NetProfit),
-            "soldprice" => desc ? filtered.OrderByDescending(item => item.SoldPrice) : filtered.OrderBy(item => item.SoldPrice),
-            "item" => desc ? filtered.OrderByDescending(item => item.InventoryItem!.Title) : filtered.OrderBy(item => item.InventoryItem!.Title),
-            _ => desc ? filtered.OrderByDescending(item => item.SoldAt) : filtered.OrderBy(item => item.SoldAt),
+            "netprofit" => desc ? query.OrderByDescending(item => item.NetProfit) : query.OrderBy(item => item.NetProfit),
+            "soldprice" => desc ? query.OrderByDescending(item => item.SoldPrice) : query.OrderBy(item => item.SoldPrice),
+            "item" => desc ? query.OrderByDescending(item => item.InventoryItem!.Title) : query.OrderBy(item => item.InventoryItem!.Title),
+            _ => desc ? query.OrderByDescending(item => item.SoldAt) : query.OrderBy(item => item.SoldAt),
         };
 
-        List<SaleDto> items = ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(item => item.ToDto()).ToList();
-        int pageCount = (int)Math.Ceiling(filtered.Count / (double)pageSize);
-        return new SaleListDto(items, filtered.Count, page, pageSize, Math.Max(1, pageCount), summary);
+        // The id tiebreak keeps equal sort keys in one order, so paging never repeats or skips a sale.
+        List<Sale> sales = await ordered
+            .ThenBy(item => item.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        int pageCount = (int)Math.Ceiling(total / (double)pageSize);
+        return new SaleListDto(sales.ConvertAll(item => item.ToDto()), total, page, pageSize, Math.Max(1, pageCount), summary);
     }
 
-    /// <summary>The P&amp;L over a filtered set. Only realized sales count — a cancelled row is not revenue.</summary>
-    private static SalesSummaryDto Summarize(IReadOnlyCollection<Sale> filtered)
+    /// <summary>The P&amp;L over a filtered set, added up by the database. Only realized sales count — a cancelled row is
+    /// not revenue.</summary>
+    private static async Task<SalesSummaryDto> SummarizeAsync(IQueryable<Sale> filtered, CancellationToken cancellationToken)
     {
-        List<Sale> realized = filtered.Where(item => SaleWorkflow.IsRealized(item.Status)).ToList();
-        decimal itemSales = realized.Sum(item => item.SoldPrice);
-        decimal buyerShipping = realized.Sum(item => item.ShippingCharged);
-        decimal taxCollected = realized.Sum(item => item.SalesTaxCollected);
-        decimal platformFees = realized.Sum(item => item.PlatformFees);
-        decimal paymentFees = realized.Sum(item => item.PaymentFees);
-        decimal shippingLabels = realized.Sum(item => item.ShippingCost);
-        decimal suppliesAndOther = realized.Sum(item => item.SuppliesCost + item.OtherCosts);
+        SaleStatus[] realizedStatuses = Enum.GetValues<SaleStatus>().Where(SaleWorkflow.IsRealized).ToArray();
+        IQueryable<Sale> realized = filtered.Where(item => realizedStatuses.Contains(item.Status));
+
+        // Grouped by who remits the tax because that decides whether it is owed; there are at most two rows.
+        var totals = await realized
+            .GroupBy(item => item.TaxRemittedByPlatform)
+            .Select(group => new
+            {
+                RemittedByPlatform = group.Key,
+                Count = group.Count(),
+                ItemSales = group.Sum(item => item.SoldPrice),
+                BuyerShipping = group.Sum(item => item.ShippingCharged),
+                TaxCollected = group.Sum(item => item.SalesTaxCollected),
+                TaxCharged = group.Sum(item => item.SalesTaxCollected > 0 ? item.SalesTaxCollected : 0),
+                PlatformFees = group.Sum(item => item.PlatformFees),
+                PaymentFees = group.Sum(item => item.PaymentFees),
+                ShippingLabels = group.Sum(item => item.ShippingCost),
+                SuppliesAndOther = group.Sum(item => item.SuppliesCost + item.OtherCosts),
+                CostOfGoods = group.Sum(item => item.CostOfGoods),
+                NetProfit = group.Sum(item => item.NetProfit),
+            })
+            .ToListAsync(cancellationToken);
+        decimal refunded = await realized
+            .SelectMany(item => item.Refunds)
+            .SumAsync(refund => refund.ItemAmount + refund.ShippingRefunded, cancellationToken);
+
+        decimal itemSales = totals.Sum(row => row.ItemSales);
+        decimal buyerShipping = totals.Sum(row => row.BuyerShipping);
+        decimal taxCollected = totals.Sum(row => row.TaxCollected);
+        decimal platformFees = totals.Sum(row => row.PlatformFees);
+        decimal paymentFees = totals.Sum(row => row.PaymentFees);
+        decimal shippingLabels = totals.Sum(row => row.ShippingLabels);
+        decimal suppliesAndOther = totals.Sum(row => row.SuppliesAndOther);
         decimal sellingCosts = platformFees + paymentFees + shippingLabels + suppliesAndOther;
         return new(
-            realized.Count,
+            totals.Sum(row => row.Count),
             itemSales,
             buyerShipping,
             taxCollected,
@@ -111,10 +143,10 @@ public sealed class SaleQueryService(HaulScoutDbContext db, ICurrentUserContext 
             suppliesAndOther,
             sellingCosts,
             itemSales + buyerShipping - sellingCosts,
-            realized.Sum(item => item.CostOfGoods),
-            realized.Sum(item => item.NetProfit),
-            realized.Sum(item => ResaleFinancialCalculator.SalesTaxOwed(item.SalesTaxCollected, item.TaxRemittedByPlatform)),
-            realized.Sum(item => item.Refunds.Sum(refund => refund.ItemAmount + refund.ShippingRefunded)));
+            totals.Sum(row => row.CostOfGoods),
+            totals.Sum(row => row.NetProfit),
+            totals.Sum(row => ResaleFinancialCalculator.SalesTaxOwed(row.TaxCharged, row.RemittedByPlatform)),
+            refunded);
     }
 
     /// <summary>Every sale of one item, newest first — an item can sell, come back, and sell again.</summary>
@@ -209,6 +241,41 @@ public sealed class SaleQueryService(HaulScoutDbContext db, ICurrentUserContext 
             .OrderByDescending(item => item.RefundedAt)
             .ToListAsync(cancellationToken);
         return AppResult<IReadOnlyList<RefundDto>>.Ok(refunds.Select(item => item.ToDto()).ToList());
+    }
+
+    /// <summary>Returns, refunds and corrections of several sales: one query for each kind, however many sales.</summary>
+    public async Task<IReadOnlyList<OrderLineWorkspaceDto>> HistoriesAsync(IReadOnlyCollection<Guid> saleIds, CancellationToken cancellationToken)
+    {
+        if (saleIds.Count == 0)
+        {
+            return [];
+        }
+
+        ILookup<Guid, ReturnDto> returns = (await db.Returns
+            .AsNoTracking()
+            .Include(item => item.Sale).ThenInclude(sale => sale!.InventoryItem)
+            .Where(item => saleIds.Contains(item.SaleId) && item.OrganizationId == currentUser.OrganizationId)
+            .OrderByDescending(item => item.RequestedAt)
+            .ToListAsync(cancellationToken))
+            .ToLookup(item => item.SaleId, item => item.ToDto());
+        ILookup<Guid, RefundDto> refunds = (await db.Refunds
+            .AsNoTracking()
+            .Include(item => item.RecordedByUser)
+            .Where(item => saleIds.Contains(item.SaleId) && item.OrganizationId == currentUser.OrganizationId)
+            .OrderByDescending(item => item.RefundedAt)
+            .ToListAsync(cancellationToken))
+            .ToLookup(item => item.SaleId, item => item.ToDto());
+        ILookup<Guid, SaleCorrectionDto> corrections = (await db.SaleCorrections
+            .AsNoTracking()
+            .Include(item => item.CorrectedByUser)
+            .Where(item => saleIds.Contains(item.SaleId) && item.OrganizationId == currentUser.OrganizationId)
+            .OrderByDescending(item => item.Version)
+            .ToListAsync(cancellationToken))
+            .ToLookup(item => item.SaleId, item => item.ToDto());
+
+        return saleIds
+            .Select(id => new OrderLineWorkspaceDto(id, returns[id].ToArray(), refunds[id].ToArray(), corrections[id].ToArray()))
+            .ToArray();
     }
 
     private Task<bool> SaleExistsAsync(Guid id, CancellationToken cancellationToken) =>

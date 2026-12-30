@@ -9,6 +9,7 @@ import { ConnectBrowser } from "./connect-browser";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Browsers" };
 
 /** The browsers paired to sync, what each can see, and connecting another. */
 export default async function BrowsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

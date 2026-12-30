@@ -1,5 +1,5 @@
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -33,7 +33,7 @@ export function InviteCodeManager({ organizationId, roles, teams }: InviteCodeMa
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  async function loadInviteCodes() {
+  const loadInviteCodes = useCallback(async () => {
     setIsLoading(true);
     try {
       setInviteCodes(await api.organizationInviteCodes(organizationId));
@@ -42,11 +42,11 @@ export function InviteCodeManager({ organizationId, roles, teams }: InviteCodeMa
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [organizationId]);
 
   useEffect(() => {
     void loadInviteCodes();
-  }, [organizationId]);
+  }, [loadInviteCodes]);
 
   async function createInviteCode() {
     if (!name.trim()) {

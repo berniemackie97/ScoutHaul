@@ -56,7 +56,7 @@ public sealed class OperationsQueryTruthTests
             Db = db,
             Org = org,
             Inventory = new InventoryQueryService(new EfInventoryStore(db), currentUser),
-            Lots = new AcquisitionLotsController(db, currentUser),
+            Lots = AcquisitionLotsControllerFactory.Create(db, currentUser),
         };
     }
 

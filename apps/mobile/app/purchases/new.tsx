@@ -86,15 +86,15 @@ export default function NewPurchaseScreen() {
     setIsSaving(true);
     setError(null);
 
+    const idempotencyKey = compactId();
     try {
-      const lot = await api.createAcquisitionLot(validation.request, compactId());
+      const lot = await api.createAcquisitionLot(validation.request, idempotencyKey);
       haptics.success();
       router.replace(`/purchases/${lot.id}`);
     } catch (e) {
-      // A purchase is recorded at a sale, in a barn, in a car park — which is exactly where the
-      // signal is worst. Losing it means the money left the account with no record of what it bought.
+      // Reuse the exact idempotency key so a timed-out request that landed cannot double-create a lot.
       if (isWorthQueueing(e)) {
-        await enqueueOperation('CreateAcquisitionLot', '/api/acquisition-lots', 'POST', validation.request);
+        await enqueueOperation('CreateAcquisitionLot', '/api/acquisition-lots', 'POST', validation.request, idempotencyKey);
         haptics.warning();
         setQueuedNotice("Saved on this phone. It'll sync when you're back online.");
         return;

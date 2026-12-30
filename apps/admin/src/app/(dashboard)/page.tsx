@@ -3,6 +3,7 @@ import { getApiClient } from "@/lib/api";
 import { getSession, operatorFrom } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Command Center" };
 
 /**
  * The home page. It fetches the operator console and hands it to {@link CommandCenter}.

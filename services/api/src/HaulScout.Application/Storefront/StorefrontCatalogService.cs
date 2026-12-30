@@ -1,8 +1,7 @@
 using System.Text;
 using HaulScout.Application.Contracts;
-using HaulScout.Domain;
-
 using HaulScout.Application.Inventory;
+using HaulScout.Domain;
 using HaulScout.Domain.Entities;
 
 namespace HaulScout.Application.Storefront;
@@ -21,7 +20,10 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
         string? search,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        decimal? maxPrice = null,
+        bool? featured = null,
+        string? sort = null,
+        CancellationToken cancellationToken = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
@@ -42,7 +44,8 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
         }
 
         (IReadOnlyList<CatalogRow> rows, int total) = await catalog.BrowseAsync(
-            organizationId, categoryName, TrimToNull(search), (page - 1) * pageSize, pageSize, cancellationToken);
+            organizationId, categoryName, TrimToNull(search), (page - 1) * pageSize, pageSize,
+            maxPrice, featured, ParseSort(sort), cancellationToken);
 
         List<StorefrontListingDto> items = rows
             .Select(row => new StorefrontListingDto(
@@ -90,26 +93,27 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
 
     public async Task<IReadOnlyList<StoreCategoryDto>> ListCategoriesAsync(Guid organizationId, CancellationToken cancellationToken) =>
         (await catalog.ListCategoriesAsync(organizationId, cancellationToken))
-            .Select((entry, index) => new StoreCategoryDto(Guid.Empty, entry.Name, Slugify(entry.Name), null, null, index, true))
+            .Select((entry, index) => new StoreCategoryDto(Guid.Empty, entry.Name, Slugify(entry.Name), null, null, index, true, entry.Count))
             .ToList();
 
     /// <summary>
     /// A public photo's validator and a way to read its bytes; null when it is not public. Visibility is decided on
     /// every call, and a caller holding the current copy can skip the read.
     /// </summary>
-    public async Task<PublicPhoto?> FindPublicPhotoAsync(Guid photoId, bool fullSize, CancellationToken cancellationToken)
+    public async Task<ServedPhoto?> FindPublicPhotoAsync(Guid photoId, bool fullSize, CancellationToken cancellationToken)
     {
-        InventoryPhoto? photo = await catalog.FindPublicPhotoAsync(photoId, cancellationToken);
-        if (photo is null)
-        {
-            return null;
-        }
-
-        string tag = $"{photo.Id:N}-{photo.UpdatedAt.UtcTicks:x}-{(fullSize ? "f" : "t")}";
-        return new PublicPhoto(tag, token => fullSize
-            ? blobs.ReadOriginalAsync(photo, token)
-            : blobs.ReadThumbnailAsync(photo, token));
+        PhotoVersion? version = await catalog.FindPublicPhotoAsync(photoId, cancellationToken);
+        return version?.Serve(blobs, fullSize, token => catalog.LoadPublicPhotoAsync(photoId, fullSize, token));
     }
+
+    /// <summary>An unknown sort is the shop's own arrangement, not an error: the value comes from a shopper's URL.</summary>
+    private static CatalogSort ParseSort(string? sort) => sort?.Trim().ToLowerInvariant() switch
+    {
+        "newest" => CatalogSort.Newest,
+        "price_asc" => CatalogSort.PriceAscending,
+        "price_desc" => CatalogSort.PriceDescending,
+        _ => CatalogSort.Featured,
+    };
 
     // Stable, unique public slug: "{title-slug}-{listingId:N}". The id suffix is the lookup key.
     internal static string BuildSlug(string title, Guid id) => $"{Slugify(title)}-{id:N}";
@@ -146,6 +150,3 @@ public sealed class StorefrontCatalogService(IStorefrontCatalogStore catalog, II
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
-
-/// <summary>A visible storefront photo: its version tag, and its bytes on demand.</summary>
-public sealed record PublicPhoto(string Tag, Func<CancellationToken, Task<PhotoBytes?>> ReadAsync);

@@ -277,16 +277,15 @@ public sealed class InventoryPhotoWorkflowService(
             new InventoryPhotoUploadResultDto(item.Id, photoUrls, UploadedUrl: null, InventoryPhotoSet.Ordered(item).Where(candidate => candidate.Id != photo.Id).Select(candidate => candidate.ToDto()).ToArray()));
     }
 
-    public async Task<PhotoBytes?> GetThumbnailAsync(Guid itemId, Guid photoId, CancellationToken cancellationToken)
+    /// <summary>
+    /// One of a photo's images, as its version tag and its bytes on demand. The organization is checked on every call,
+    /// so a caller holding the current copy is still refused once the photo is no longer theirs.
+    /// </summary>
+    public async Task<ServedPhoto?> FindImageAsync(Guid itemId, Guid photoId, bool fullSize, CancellationToken cancellationToken)
     {
-        InventoryPhoto? photo = await photos.FindPhotoForOrganizationAsync(currentUser.OrganizationId, itemId, photoId, cancellationToken);
-        return photo is null ? null : await blobs.ReadThumbnailAsync(photo, cancellationToken);
-    }
-
-    public async Task<PhotoBytes?> GetOriginalAsync(Guid itemId, Guid photoId, CancellationToken cancellationToken)
-    {
-        InventoryPhoto? photo = await photos.FindPhotoForOrganizationAsync(currentUser.OrganizationId, itemId, photoId, cancellationToken);
-        return photo is null ? null : await blobs.ReadOriginalAsync(photo, cancellationToken);
+        Guid organizationId = currentUser.OrganizationId;
+        PhotoVersion? version = await photos.FindPhotoVersionAsync(organizationId, itemId, photoId, cancellationToken);
+        return version?.Serve(blobs, fullSize, token => photos.LoadPhotoImageAsync(organizationId, itemId, photoId, fullSize, token));
     }
 
     private Task<InventoryItem?> FindItemAsync(Guid id, CancellationToken cancellationToken) =>

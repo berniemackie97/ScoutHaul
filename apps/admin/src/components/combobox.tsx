@@ -65,7 +65,7 @@ export function Combobox({
         type="button"
         disabled={disabled}
         onClick={() => { setOpen((prev) => !prev); setActive(0); }}
-        className="border-input bg-background focus:ring-ring flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="border-input bg-background focus-visible:ring-ring flex h-10 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className={`truncate ${value ? "" : "text-muted-foreground"}`}>{shown || placeholder}</span>
         <ChevronsUpDown className="text-muted-foreground h-4 w-4 shrink-0" />

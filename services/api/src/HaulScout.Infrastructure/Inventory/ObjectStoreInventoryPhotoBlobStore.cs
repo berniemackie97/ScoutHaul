@@ -31,15 +31,18 @@ public sealed class ObjectStoreInventoryPhotoBlobStore(
         photo.ThumbnailObjectKey = thumbnailKey;
 
         // The bucket holds the images now. Leaving a copy in the row would defeat the point of moving them.
-        photo.OriginalBytes = null;
-        photo.ThumbnailBytes = null;
+        if (photo.Content is InventoryPhotoContent held)
+        {
+            held.OriginalBytes = null;
+            held.ThumbnailBytes = null;
+        }
     }
 
     public Task<PhotoBytes?> ReadOriginalAsync(InventoryPhoto photo, CancellationToken cancellationToken) =>
-        ReadAsync(photo.OriginalObjectKey, photo.OriginalBytes, photo.ContentType, cancellationToken);
+        ReadAsync(photo.OriginalObjectKey, photo.Content?.OriginalBytes, photo.ContentType, cancellationToken);
 
     public Task<PhotoBytes?> ReadThumbnailAsync(InventoryPhoto photo, CancellationToken cancellationToken) =>
-        ReadAsync(photo.ThumbnailObjectKey, photo.ThumbnailBytes, InventoryPhotoFormats.ThumbnailContentType, cancellationToken);
+        ReadAsync(photo.ThumbnailObjectKey, photo.Content?.ThumbnailBytes, InventoryPhotoFormats.ThumbnailContentType, cancellationToken);
 
     public async Task ForgetAsync(InventoryPhoto photo, CancellationToken cancellationToken)
     {

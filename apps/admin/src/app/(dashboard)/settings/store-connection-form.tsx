@@ -61,7 +61,7 @@ export function StoreConnectionForm({
               id="timeZoneId"
               name="timeZoneId"
               defaultValue={initial.timeZoneId}
-              className="border-input bg-background focus:ring-ring h-10 w-full rounded-lg border px-3 text-sm focus:outline-none focus:ring-2"
+              className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-lg border px-3 text-sm focus-visible:outline-none focus-visible:ring-2"
             >
               {zoneOptions(initial.timeZoneId).map((group) => (
                 <optgroup key={group.label} label={group.label}>

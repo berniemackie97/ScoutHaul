@@ -7,6 +7,7 @@ import { getApiClient } from "@/lib/api";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Suppliers" };
 
 /**
  * Where the stock comes from.

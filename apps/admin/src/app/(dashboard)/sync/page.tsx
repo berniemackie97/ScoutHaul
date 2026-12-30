@@ -9,6 +9,7 @@ import { SyncIssues } from "./sync-issues";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sync" };
 
 /**
  * Sync: which marketplace accounts the paired browsers keep in step, how often, and what they are
@@ -27,7 +28,7 @@ export default async function SyncPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Data"
+        eyebrow="Marketplaces"
         title="Sync"
         description="A browser you sell in, with HaulScout Sync installed, reads your marketplace accounts and brings their sales and listings in — on demand, or on a schedule you switch on. It reads only; it never changes anything on a marketplace."
         action={

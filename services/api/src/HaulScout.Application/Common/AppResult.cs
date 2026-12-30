@@ -37,6 +37,12 @@ public static class AppErrorCode
     /// </summary>
     public const string RequestInFlight = "request_in_flight";
 
+    /// <summary>This idempotency key already belongs to a different request; a new one is needed.</summary>
+    public const string IdempotencyKeyReused = "idempotency_key_reused";
+
+    /// <summary>Too many requests in the window. <c>Retry-After</c> says when to ask again.</summary>
+    public const string RateLimited = "rate_limited";
+
     /// <summary>Another paired browser holds this account's lease; this one should leave it be.</summary>
     public const string SyncLeaseHeld = "sync_lease_held";
 

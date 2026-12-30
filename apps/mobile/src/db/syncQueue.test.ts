@@ -2,7 +2,7 @@ import { ApiError } from '../api/apiError';
 import { api, apiRequest } from '../api';
 import { getDatabase } from './database';
 import { deletePhoto, getPhotos } from '../utils/photos';
-import { processSyncQueue } from './syncQueue';
+import { enqueueOperation, processSyncQueue } from './syncQueue';
 import { MAX_ATTEMPTS } from './syncQueueRules';
 
 jest.mock('../api', () => ({
@@ -271,5 +271,19 @@ describe('photos held for a queued write', () => {
     await processSyncQueue(NOW);
 
     expect(mockGetPhotos).not.toHaveBeenCalled();
+  });
+
+  it('preserves a caller-supplied idempotency key when queueing a failed online write', async () => {
+    const db = fakeDb([]);
+    const runSpy = jest.spyOn(db, 'runAsync');
+    mockGetDatabase.mockResolvedValue(db);
+
+    const id = await enqueueOperation('RecordSale', '/api/sales', 'POST', { soldPrice: 50 }, 'sale-attempt-42');
+
+    expect(id).toBe('sale-attempt-42');
+    expect(runSpy).toHaveBeenCalledWith(
+      expect.stringContaining('insert into sync_queue'),
+      expect.arrayContaining(['sale-attempt-42', 'RecordSale', '/api/sales', 'POST']),
+    );
   });
 });

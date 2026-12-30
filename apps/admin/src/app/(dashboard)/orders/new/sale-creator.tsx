@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import type { components } from "@overhaul/api-client";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Textarea, formatCurrency } from "@overhaul/ui";
 import { ItemSearch } from "@/components/inventory/item-search";
+import { NativeSelect } from "@/components/native-select";
 import { createSale, type CreateSaleResult } from "./actions";
 
 type Candidate = components["schemas"]["SaleCandidateDto"];
@@ -30,7 +31,6 @@ type Channel = components["schemas"]["SaleChannelOptionDto"] & {
   feeProfiles?: FeeProfile[] | null;
 };
 const initial: CreateSaleResult = { ok: false, message: "" };
-const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 const currency = (value: number) => formatCurrency(value);
 const localDateValue = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -216,12 +216,11 @@ export function SaleCreator({ channels }: { channels: Channel[] }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="platform">Sales channel</Label>
-              <select
+              <NativeSelect
                 id="platform"
                 name="platform"
                 value={channel}
                 onChange={(event) => chooseChannel(event.target.value)}
-                className={selectClass}
                 required
                 aria-invalid={fieldErrors.platform ? "true" : undefined}
               >
@@ -239,22 +238,21 @@ export function SaleCreator({ channels }: { channels: Channel[] }) {
                     )}
                   </optgroup>
                 ))}
-              </select>
+              </NativeSelect>
               {fieldErrors.platform && <p className="text-destructive text-xs">{fieldErrors.platform}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="feeProfile">Fee profile</Label>
-              <select
+              <NativeSelect
                 id="feeProfile"
                 value={selectedFeeProfile?.id ?? ""}
                 onChange={(event) => setFeeProfileId(event.target.value)}
-                className={selectClass}
                 disabled={!feeProfiles.length}
               >
                 {feeProfiles.length === 0 ? <option value="">Manual fees</option> : feeProfiles.map((profile) => (
                   <option key={profile.id ?? profile.label ?? "profile"} value={profile.id ?? ""}>{profile.label ?? profile.id ?? "Fee profile"}</option>
                 ))}
-              </select>
+              </NativeSelect>
               {selectedFeeProfile?.description && <p className="text-muted-foreground text-xs">{selectedFeeProfile.description}</p>}
             </div>
             <div className="space-y-2">

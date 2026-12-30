@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Mail, Users, Wallet } from "lucide-react";
-import { Card, formatCurrency, formatDate } from "@overhaul/ui";
+import { formatCurrency, formatDate } from "@overhaul/ui";
+import { ListSearch, PageHeader } from "@/components/list/list-search";
+import { StatCard, StatRow } from "@/components/list/stat-card";
 import { getApiClient } from "@/lib/api";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Customers" };
 
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -27,39 +30,19 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-muted-foreground text-sm">Storefront</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Customers</h1>
-        <p className="text-muted-foreground mt-1 max-w-3xl text-sm">Storefront shoppers, their order history, lifetime value, and store credit.</p>
-      </header>
+      <PageHeader
+        eyebrow="Commerce"
+        title="Customers"
+        description="Storefront shoppers, their order history, lifetime value, and store credit."
+      />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <StatRow>
         {kpis.map((kpi) => (
-          <Card key={kpi.label} className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground text-sm">{kpi.label}</span>
-              <kpi.icon className="text-muted-foreground h-4 w-4" aria-hidden />
-            </div>
-            <p className="mt-3 text-3xl font-semibold tabular-nums">{kpi.value}</p>
-            <p className="text-muted-foreground mt-1 text-xs">{kpi.detail}</p>
-          </Card>
+          <StatCard key={kpi.label} label={kpi.label} value={kpi.value} detail={kpi.detail} icon={kpi.icon} />
         ))}
-      </div>
+      </StatRow>
 
-      <form className="flex gap-2" action="/customers">
-        <input
-          name="q"
-          defaultValue={q ?? ""}
-          placeholder="Search by name or email…"
-          className="border-input bg-background focus:ring-ring h-10 w-full max-w-sm rounded-lg border px-3 text-sm focus:outline-none focus:ring-2"
-        />
-        <button type="submit" className="hover:bg-muted h-10 rounded-lg border px-4 text-sm font-medium">Search</button>
-        {q && (
-          <Link href="/customers" className="text-muted-foreground inline-flex h-10 items-center px-2 text-sm hover:text-foreground">
-            Clear
-          </Link>
-        )}
-      </form>
+      <ListSearch defaultValue={q ?? ""} placeholder="Search by name or email…" />
 
       {customers.length === 0 ? (
         <div className="bg-muted/20 text-muted-foreground rounded-xl border border-dashed p-12 text-center text-sm">

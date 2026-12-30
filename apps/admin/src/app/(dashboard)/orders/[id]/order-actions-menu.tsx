@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@overhaul/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { deleteOrder, updateOrderStatus, type OrderActionResult } from "./actions";
 
 /** The rare, destructive things — kept out of the way of the day's work. */
@@ -18,17 +19,26 @@ export function OrderActionsMenu({ id, orderNumber, canCancel }: { id: string; o
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<OrderActionResult | null>(null);
+  const { confirm, dialog } = useConfirm();
 
-  function cancel() {
-    if (!window.confirm(`Cancel order ${orderNumber}?\n\nIts sales are reversed and the items go back into stock.`)) return;
+  async function cancel() {
+    const ok = await confirm({
+      title: `Cancel order ${orderNumber}?`,
+      description: "Its sales are reversed and the items go back into stock.",
+      confirmLabel: "Cancel order",
+      destructive: true,
+    });
+    if (!ok) return;
     startTransition(async () => setResult(await updateOrderStatus(id, "Cancelled")));
   }
 
-  function remove() {
-    const confirmed = window.confirm(
-      `Delete order ${orderNumber}?\n\nUse this only for a broken or duplicate import. Linked sales keep their ` +
-        "financial record and are detached. This cannot be undone.",
-    );
+  async function remove() {
+    const confirmed = await confirm({
+      title: `Delete order ${orderNumber}?`,
+      description: "Use this only for a broken or duplicate import. Linked sales keep their financial record and are detached. This cannot be undone.",
+      confirmLabel: "Delete order",
+      destructive: true,
+    });
     if (!confirmed) return;
     startTransition(async () => {
       const next = await deleteOrder(id);
@@ -42,6 +52,7 @@ export function OrderActionsMenu({ id, orderNumber, canCancel }: { id: string; o
 
   return (
     <div className="flex flex-col items-end gap-1">
+      {dialog}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" disabled={pending} aria-label="More order actions">

@@ -28,6 +28,8 @@ public static class ApiAdapterServiceCollectionExtensions
         services.AddScoped<MarketplaceLookupPersistenceService>();
         services.AddScoped<IInventoryPhotoProcessor, InventoryPhotoStorageService>();
         services.AddScoped<OrdersWorkflowService>();
+        services.AddScoped<AcquisitionLotQueryService>();
+        services.AddScoped<AcquisitionLotWorkflowService>();
         services.AddScoped<BusinessReportService>();
         services.AddScoped<OperatorConsoleService>();
         services.AddScoped<WorkInboxService>();

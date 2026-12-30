@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Handshake, Mail, Phone, Tags } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { formatCurrency, formatDateTime } from "@overhaul/ui";
+import { PageHeader } from "@/components/list/list-search";
 import { StatCard, StatRow } from "@/components/list/stat-card";
 import { getApiClient } from "@/lib/api";
 import { decideOffer } from "./actions";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
-
-type StorefrontOffer = components["schemas"]["StorefrontOfferDto"];
+export const metadata = { title: "Offers" };
 
 const FILTERS = ["All", "New", "Accepted", "Countered", "Declined", "Expired", "Converted"] as const;
 type OfferStatusFilter = Exclude<(typeof FILTERS)[number], "All">;
@@ -43,7 +43,7 @@ export default async function OffersPage({
     }),
     api.GET("/api/admin/storefront/offers/counts", {}),
   ]);
-  const offers = (data ?? []) as StorefrontOffer[];
+  const offers = data ?? [];
 
   // "New offers" is a count of the whole book, not of the tab being viewed. It used to be counted
   // from this page's list, so on the Declined tab it read zero however many buyers were waiting.
@@ -57,14 +57,11 @@ export default async function OffersPage({
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-muted-foreground text-sm">Storefront</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Offers</h1>
-        <p className="text-muted-foreground mt-1 max-w-3xl text-sm">
-          Buyer account offers. Accept, decline, or counter here; the customer sees the response in My Offers and can
-          check out approved offers while the item remains available.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Commerce"
+        title="Offers"
+        description="Buyer account offers. Accept, decline, or counter here; the customer sees the response in My Offers and can check out approved offers while the item remains available."
+      />
 
       <StatRow>
         <StatCard

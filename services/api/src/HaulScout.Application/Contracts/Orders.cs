@@ -102,6 +102,17 @@ public sealed record OrderDetailDto(
     // The marketplace's delivery date when the order has not recorded delivery: the default for marking it delivered.
     DateTimeOffset? TrackingDeliveredAt = null);
 
+/// <summary>What happened to one of an order's sales after it was recorded, each list newest first.</summary>
+public sealed record OrderLineWorkspaceDto(
+    Guid SaleId,
+    IReadOnlyList<ReturnDto> Returns,
+    IReadOnlyList<RefundDto> Refunds,
+    IReadOnlyList<SaleCorrectionDto> Corrections);
+
+/// <summary>Everything the order screen shows, in one read.</summary>
+/// <param name="LineDetails">One entry per line with a sale, in line order. A line without a sale has no history.</param>
+public sealed record OrderWorkspaceDto(OrderDetailDto Order, IReadOnlyList<OrderLineWorkspaceDto> LineDetails);
+
 /// <param name="Stage">The workflow stage, as <c>OrderWorkflowStage</c> names it.</param>
 public sealed record OrderQueueCountDto(string Stage, int Count);
 

@@ -7,7 +7,7 @@ vi.mock("./store", async () => {
   return { ...actual, liveCatalogEnabled: true, storefrontApi: () => ({ GET: get }) };
 });
 
-import { CatalogUnavailableError, categorySlug, getListing, getListings, getRelated, getShelfCount } from "./catalog";
+import { CatalogUnavailableError, categorySlug, decodeHtmlEntities, getCategories, getCategoriesStrict, getListing, getListings, getRelated, getShelfCount, parseCatalogSort } from "./catalog";
 import { STORE } from "./store";
 
 beforeEach(() => vi.clearAllMocks());
@@ -164,6 +164,76 @@ describe("getRelated", () => {
     const [, options] = get.mock.calls[0] ?? [];
     expect(options?.params?.query).toMatchObject({ category: "health-beauty" });
     expect(related.map((item) => item.slug)).toEqual(["another"]);
+  });
+});
+
+describe("getListings filters", () => {
+  it("passes maxPrice, featured and sort through to the API", async () => {
+    get.mockResolvedValue({ data: { items: [], total: 0 } });
+    await getListings({ maxPrice: 100, featured: true, sort: "price_asc" });
+    const [, options] = get.mock.calls[0] ?? [];
+    expect(options?.params?.query).toMatchObject({ maxPrice: 100, featured: true, sort: "price_asc" });
+  });
+
+  it("omits absent filters so the default request stays clean", async () => {
+    get.mockResolvedValue({ data: { items: [], total: 0 } });
+    await getListings();
+    const [, options] = get.mock.calls[0] ?? [];
+    expect(options?.params?.query).not.toHaveProperty("maxPrice");
+    expect(options?.params?.query).not.toHaveProperty("featured");
+    expect(options?.params?.query).not.toHaveProperty("sort");
+  });
+
+  it("only accepts known sort values", () => {
+    expect(parseCatalogSort("newest")).toBe("newest");
+    expect(parseCatalogSort("price_desc")).toBe("price_desc");
+    expect(parseCatalogSort("bogus")).toBeUndefined();
+    expect(parseCatalogSort(undefined)).toBeUndefined();
+  });
+});
+
+describe("getCategories", () => {
+  it("uses itemCount from the categories API without paginating listings", async () => {
+    get.mockResolvedValue({
+      data: [
+        { name: "Lighting", slug: "lighting", itemCount: 7 },
+        { name: "Furniture", slug: "furniture", itemCount: null },
+        { name: "Tools", slug: "tools" },
+      ],
+    });
+    await expect(getCategories()).resolves.toEqual([
+      { name: "Lighting", slug: "lighting", count: 7 },
+      { name: "Furniture", slug: "furniture", count: null },
+      { name: "Tools", slug: "tools", count: null },
+    ]);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls[0]?.[0]).toBe("/api/storefront/categories");
+  });
+
+  it("throws CatalogUnavailableError on HTTP 5xx error responses in getListings", async () => {
+    get.mockResolvedValue({ data: undefined, error: { title: "Server Error" }, response: { status: 500 } });
+    await expect(getListings()).rejects.toThrow(CatalogUnavailableError);
+  });
+
+  it("returns no categories when the API is unreachable", async () => {
+    get.mockRejectedValue(new Error("network down"));
+    await expect(getCategories()).resolves.toEqual([]);
+  });
+
+  it("throws CatalogUnavailableError in strict mode on transport error or HTTP 5xx", async () => {
+    get.mockRejectedValueOnce(new Error("network down"));
+    await expect(getCategoriesStrict()).rejects.toThrow(CatalogUnavailableError);
+
+    get.mockResolvedValueOnce({ data: undefined, error: { title: "Bad Gateway" }, response: { status: 502 } });
+    await expect(getCategoriesStrict()).rejects.toThrow(CatalogUnavailableError);
+  });
+});
+
+describe("decodeHtmlEntities", () => {
+  it("decodes named and numeric marketplace HTML entities in synced titles", () => {
+    expect(decodeHtmlEntities("Yellow &amp; white &#38; floral &quot;retro&quot; pants &#39;90s &#x26; co")).toBe(
+      `Yellow & white & floral "retro" pants '90s & co`,
+    );
   });
 });
 

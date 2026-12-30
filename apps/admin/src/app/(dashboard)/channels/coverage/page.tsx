@@ -8,6 +8,7 @@ import { ApprovedListings } from "./approved-listings";
 import { CoverageBoard } from "./coverage-board";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Where items are listed" };
 
 const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -33,7 +34,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Channels"
+        eyebrow="Marketplaces"
         title="Where items are listed"
         description="On sale in one place and not another. Approve a posting and HaulScout Sync opens the marketplace's form filled in for you to submit; or say it is already there, or does not belong there."
       />

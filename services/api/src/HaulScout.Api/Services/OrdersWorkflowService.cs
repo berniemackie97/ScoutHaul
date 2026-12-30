@@ -19,6 +19,7 @@ public sealed class OrdersWorkflowService(
     ICurrentUserContext currentUser,
     OrderAssembler orderWriter,
     ISaleCanceller sales,
+    SaleQueryService saleQueries,
     IUnitOfWork unitOfWork)
 {
     /// <summary>Matches the inventory browse cap, so one page cannot be asked to carry the whole book.</summary>
@@ -51,7 +52,9 @@ public sealed class OrdersWorkflowService(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        IReadOnlyDictionary<Guid, OrderWorkflowStage> stages = await StagesAsync(cancellationToken);
+        HashSet<Guid> openReturns = await OpenReturnOrderIdsAsync(cancellationToken);
+        IReadOnlyDictionary<Guid, OrderWorkflowStage> stages = (await StagedOrdersAsync(openReturns, cancellationToken))
+            .ToDictionary(order => order.Id, order => order.Stage);
 
         // The summary spans every order, never the filtered set. Narrowing the list is a question
         // about what to look at; it is not a claim that the rest of the book stopped existing, and a
@@ -72,22 +75,60 @@ public sealed class OrdersWorkflowService(
         int pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
         Guid[] pageIds = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
 
-        List<Order> orders = await db.Orders
-            .Include(order => order.Customer)
-            .Include(order => order.Lines)
-            .Where(order => pageIds.Contains(order.Id))
-            .ToListAsync(cancellationToken);
-
-        HashSet<Guid> openReturns = await OpenReturnOrderIdsAsync(cancellationToken);
+        IReadOnlyDictionary<Guid, OrderSummaryDto> summaries = await SummariesAsync(pageIds, openReturns, cancellationToken);
 
         // The page keeps the order the ids were sorted in; the id-based fetch above does not preserve it.
-        List<OrderSummaryDto> items = pageIds
-            .Select(id => orders.SingleOrDefault(order => order.Id == id))
-            .Where(order => order is not null)
-            .Select(order => order!.ToSummaryDto(openReturns.Contains(order!.Id)))
-            .ToList();
+        List<OrderSummaryDto> items = pageIds.Where(summaries.ContainsKey).Select(id => summaries[id]).ToList();
 
         return new OrderListDto(items, total, page, pageSize, pageCount, summary);
+    }
+
+    /// <summary>
+    /// The newest orders in each of several stages, with how many orders every stage holds.
+    ///
+    /// One pass over the book, for a caller that shows several queues at once: asking <see cref="BrowseAsync"/> per
+    /// stage derives every order's stage again each time. The counts span the whole book, not the rows returned.
+    /// </summary>
+    public async Task<OrderStagesView> BrowseStagesAsync(
+        IReadOnlyCollection<OrderWorkflowStage> stages,
+        int perStage,
+        CancellationToken cancellationToken)
+    {
+        perStage = Math.Clamp(perStage, 1, MaxPageSize);
+        HashSet<Guid> openReturns = await OpenReturnOrderIdsAsync(cancellationToken);
+        ILookup<OrderWorkflowStage, StagedOrder> book = (await StagedOrdersAsync(openReturns, cancellationToken))
+            .ToLookup(order => order.Stage);
+
+        Dictionary<OrderWorkflowStage, Guid[]> wanted = stages.Distinct().ToDictionary(
+            stage => stage,
+            stage => book[stage].OrderByDescending(order => order.CreatedAt).Take(perStage).Select(order => order.Id).ToArray());
+        IReadOnlyDictionary<Guid, OrderSummaryDto> summaries = await SummariesAsync(
+            wanted.Values.SelectMany(ids => ids).ToArray(), openReturns, cancellationToken);
+
+        return new OrderStagesView(
+            wanted.ToDictionary(
+                pair => pair.Key,
+                pair => (IReadOnlyList<OrderSummaryDto>)pair.Value.Where(summaries.ContainsKey).Select(id => summaries[id]).ToArray()),
+            book.ToDictionary(group => group.Key, group => group.Count()));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, OrderSummaryDto>> SummariesAsync(
+        Guid[] ids,
+        HashSet<Guid> openReturns,
+        CancellationToken cancellationToken)
+    {
+        if (ids.Length == 0)
+        {
+            return new Dictionary<Guid, OrderSummaryDto>();
+        }
+
+        List<Order> orders = await db.Orders
+            .AsNoTracking()
+            .Include(order => order.Customer)
+            .Include(order => order.Lines)
+            .Where(order => ids.Contains(order.Id))
+            .ToListAsync(cancellationToken);
+        return orders.ToDictionary(order => order.Id, order => order.ToSummaryDto(openReturns.Contains(order.Id)));
     }
 
     /// <summary>
@@ -96,8 +137,11 @@ public sealed class OrdersWorkflowService(
     /// The same figures <see cref="BrowseAsync"/> returns beside its list, for callers — the home
     /// console — that need the counts and would otherwise fetch a page only to throw it away.
     /// </summary>
-    public async Task<OrderQueueSummaryDto> QueueSummaryAsync(CancellationToken cancellationToken) =>
-        await SummarizeAsync(await StagesAsync(cancellationToken), cancellationToken);
+    public async Task<OrderQueueSummaryDto> QueueSummaryAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<StagedOrder> orders = await StagedOrdersAsync(await OpenReturnOrderIdsAsync(cancellationToken), cancellationToken);
+        return await SummarizeAsync(orders.ToDictionary(order => order.Id, order => order.Stage), cancellationToken);
+    }
 
     private async Task<OrderQueueSummaryDto> SummarizeAsync(
         IReadOnlyDictionary<Guid, OrderWorkflowStage> stages,
@@ -166,15 +210,14 @@ public sealed class OrdersWorkflowService(
     }
 
     /// <summary>Every order's workflow stage, computed from the narrowest projection the rule needs.</summary>
-    private async Task<IReadOnlyDictionary<Guid, OrderWorkflowStage>> StagesAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<StagedOrder>> StagedOrdersAsync(HashSet<Guid> openReturns, CancellationToken cancellationToken)
     {
-        HashSet<Guid> openReturns = await OpenReturnOrderIdsAsync(cancellationToken);
-
         var rows = await db.Orders
             .Where(order => order.OrganizationId == currentUser.OrganizationId)
             .Select(order => new
             {
                 order.Id,
+                order.CreatedAt,
                 order.Status,
                 order.PaymentStatus,
                 order.IsLocalPickup,
@@ -188,9 +231,10 @@ public sealed class OrdersWorkflowService(
             })
             .ToListAsync(cancellationToken);
 
-        return rows.ToDictionary(
-            row => row.Id,
-            row => OrderWorkflow.StageFor(new OrderWorkflowFacts(
+        return rows.ConvertAll(row => new StagedOrder(
+            row.Id,
+            row.CreatedAt,
+            OrderWorkflow.StageFor(new OrderWorkflowFacts(
                 row.Status,
                 row.PaymentStatus,
                 row.IsLocalPickup,
@@ -201,8 +245,10 @@ public sealed class OrdersWorkflowService(
                 IsShipped: row.ShippedAt is not null,
                 IsDelivered: row.DeliveredAt is not null,
                 HasOpenReturn: openReturns.Contains(row.Id),
-                ChannelHandlesShipping: Order.ChannelHandlesShipping(row.Channel))));
+                ChannelHandlesShipping: Order.ChannelHandlesShipping(row.Channel)))));
     }
+
+    private sealed record StagedOrder(Guid Id, DateTimeOffset CreatedAt, OrderWorkflowStage Stage);
 
     /// <summary>What each paid order brought in. Unpaid orders are absent rather than zero.</summary>
     private async Task<IReadOnlyDictionary<Guid, decimal>> PaidTotalsAsync(CancellationToken cancellationToken) =>
@@ -263,6 +309,20 @@ public sealed class OrdersWorkflowService(
         IReadOnlyDictionary<Guid, Sale> salesByInventoryItem = await SalesByInventoryItemAsync(order.Id, cancellationToken);
         OrderDetailDto detail = order.ToDetailDto(salesByInventoryItem, await HasOpenReturnAsync(order.Id, cancellationToken));
         return AppResult<OrderDetailDto>.Ok(detail with { TrackingDeliveredAt = await TrackingDeliveredAtAsync(order, cancellationToken) });
+    }
+
+    /// <summary>The order and the history of every line, in a fixed number of queries however many lines it has.</summary>
+    public async Task<AppResult<OrderWorkspaceDto>> GetWorkspaceAsync(Guid id, CancellationToken cancellationToken)
+    {
+        AppResult<OrderDetailDto> order = await GetAsync(id, cancellationToken);
+        if (order.Value is null)
+        {
+            return new AppResult<OrderWorkspaceDto>(order.Status, Message: order.Message, Code: order.Code);
+        }
+
+        Guid[] saleIds = order.Value.Lines.Select(line => line.Sale?.Id).OfType<Guid>().Distinct().ToArray();
+        return AppResult<OrderWorkspaceDto>.Ok(
+            new OrderWorkspaceDto(order.Value, await saleQueries.HistoriesAsync(saleIds, cancellationToken)));
     }
 
     private async Task<DateTimeOffset?> TrackingDeliveredAtAsync(Order order, CancellationToken cancellationToken)
@@ -725,3 +785,8 @@ public sealed class OrdersWorkflowService(
             .ToDictionary(group => group.Key, group => group.Last());
     }
 }
+
+/// <summary>Orders by stage: the newest few in each stage asked for, and how many each stage of the book holds.</summary>
+public sealed record OrderStagesView(
+    IReadOnlyDictionary<OrderWorkflowStage, IReadOnlyList<OrderSummaryDto>> Orders,
+    IReadOnlyDictionary<OrderWorkflowStage, int> Counts);

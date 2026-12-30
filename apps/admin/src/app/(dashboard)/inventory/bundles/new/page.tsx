@@ -1,26 +1,14 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import type { InventoryItem } from "@/features/inventory/inventory-operations";
-import { getApiClient } from "@/lib/api";
 import { BundleCreator } from "./bundle-creator";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "New bundle" };
 
 export default async function NewInventoryBundlePage() {
   const refused = await refusal("/inventory/bundles/new");
   if (refused) return refused;
-
-  const api = await getApiClient();
-  const { data } = await api.GET("/api/inventory", {
-    params: { query: { lifecycle: "Active", includeArchived: false } },
-  });
-
-  const candidates = ((data ?? []) as InventoryItem[]).filter((item) =>
-    !item.isBundle
-    && item.status !== "Bundled"
-    && !["Sold", "Packed", "Shipped", "Delivered", "Returned", "Donated", "Disposed", "Listed"].includes(item.status ?? "")
-  );
 
   return (
     <div className="space-y-6">
@@ -34,7 +22,7 @@ export default async function NewInventoryBundlePage() {
         </p>
       </header>
 
-      <BundleCreator candidates={candidates} />
+      <BundleCreator />
     </div>
   );
 }

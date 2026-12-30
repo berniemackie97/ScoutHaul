@@ -23,7 +23,7 @@ export function Pager({ page, pageCount, total, noun }: { page: number; pageCoun
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-      <span className="text-muted-foreground">
+      <span className="text-muted-foreground tabular-nums">
         {total} {total === 1 ? noun : `${noun}s`}
         {pageCount > 1 ? ` · page ${page} of ${pageCount}` : ""}
       </span>
@@ -33,7 +33,7 @@ export function Pager({ page, pageCount, total, noun }: { page: number; pageCoun
             type="button"
             disabled={page <= 1}
             onClick={() => goTo(page - 1)}
-            className="hover:bg-muted inline-flex h-8 items-center gap-1 rounded-lg border px-3 disabled:opacity-40"
+            className="hover:bg-muted focus-visible:ring-ring inline-flex h-8 items-center gap-1 rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" /> Prev
           </button>
@@ -41,7 +41,7 @@ export function Pager({ page, pageCount, total, noun }: { page: number; pageCoun
             type="button"
             disabled={page >= pageCount}
             onClick={() => goTo(page + 1)}
-            className="hover:bg-muted inline-flex h-8 items-center gap-1 rounded-lg border px-3 disabled:opacity-40"
+            className="hover:bg-muted focus-visible:ring-ring inline-flex h-8 items-center gap-1 rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 disabled:opacity-40"
           >
             Next <ChevronRight className="h-4 w-4" />
           </button>

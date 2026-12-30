@@ -8,6 +8,7 @@ import { getApiClient } from "@/lib/api";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Repairs" };
 
 const functionalLabel: Record<string, string> = {
   Untested: "Untested",

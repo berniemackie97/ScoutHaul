@@ -25,7 +25,6 @@ public class ArchitectureTests
     /// </summary>
     private static readonly string[] ControllersPendingDePersistence =
     [
-        "AcquisitionLotsController",
         "BudgetsController",
         "ChannelListingsController",
         "CustomersController",
@@ -111,6 +110,7 @@ public class ArchitectureTests
     [InlineData(typeof(SalesController))]
     [InlineData(typeof(InventoryController))]
     [InlineData(typeof(OrdersController))]
+    [InlineData(typeof(AcquisitionLotsController))]
     [InlineData(typeof(PlatformOrdersController))]
     public void De_persisted_controllers_stay_pure_http_adapters(Type controller)
     {

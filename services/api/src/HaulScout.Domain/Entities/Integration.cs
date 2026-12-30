@@ -5,6 +5,10 @@ namespace HaulScout.Domain.Entities;
 public sealed class IdempotencyRecord : EntityBase, IOrganizationScoped
 {
     public Guid OrganizationId { get; set; }
+
+    /// <summary>Who sent the request. An answer is only ever replayed to the person it was given to.</summary>
+    public Guid? UserId { get; set; }
+
     public required string Key { get; set; }
     public required string Method { get; set; }
     public required string Path { get; set; }
