@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Check, ImageIcon, ScanLine } from "lucide-react";
+import { Check, ScanLine } from "lucide-react";
 import { Button, Card, Input, Notice, formatCurrency } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import { advanceOrder } from "../../orders/[id]/actions";
 import { safely } from "@/lib/safe-action";
 import { scanMatches } from "./pack-scan";
@@ -87,7 +88,7 @@ export function PackStation({ order, lines, run }: { order: PackOrder; lines: Pa
           ← Work
         </Link>
         <h1 className="text-xl font-semibold">Pack &amp; ship</h1>
-        <span className="text-muted-foreground text-sm">
+        <span className="text-muted-foreground text-sm tabular-nums">
           Order {run.position} of {run.total} · {order.channel} {order.number}
         </span>
         {run.nextOrderId && step < 3 && (
@@ -118,14 +119,7 @@ export function PackStation({ order, lines, run }: { order: PackOrder; lines: Pa
                   const done = picked.has(line.lineId);
                   return (
                     <li key={line.lineId} className={`flex items-center gap-4 rounded-lg border p-3 ${done ? "border-success-border bg-success-surface" : ""}`}>
-                      <span className="bg-muted flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                        {line.photoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={line.photoUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <ImageIcon className="text-muted-foreground h-5 w-5" aria-hidden />
-                        )}
-                      </span>
+                      <ItemPhoto src={line.photoUrl} width={64} height={64} className="rounded-md border" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium">{line.title}</span>
                         <span className="text-muted-foreground block text-xs">{[line.sku, line.quantity > 1 ? `×${line.quantity}` : null].filter(Boolean).join(" · ")}</span>

@@ -2006,6 +2006,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BatchInventoryRequest"];
+                    "text/json": components["schemas"]["BatchInventoryRequest"];
+                    "application/*+json": components["schemas"]["BatchInventoryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InventoryItemDto"][];
+                        "application/json": components["schemas"]["InventoryItemDto"][];
+                        "text/json": components["schemas"]["InventoryItemDto"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/reference-data": {
         parameters: {
             query?: never;
@@ -3692,6 +3735,45 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{id}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderWorkspaceDto"];
+                        "application/json": components["schemas"]["OrderWorkspaceDto"];
+                        "text/json": components["schemas"]["OrderWorkspaceDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8913,6 +8995,9 @@ export interface paths {
                     search?: string;
                     page?: number;
                     pageSize?: number;
+                    maxPrice?: number;
+                    featured?: boolean;
+                    sort?: string;
                 };
                 header?: never;
                 path?: never;
@@ -11208,6 +11293,9 @@ export interface components {
             /** Format: int32 */
             lineCount?: number;
         };
+        BatchInventoryRequest: {
+            ids?: string[] | null;
+        };
         BindSyncAccountRequest: {
             username?: string | null;
             marketplaceUserId?: string | null;
@@ -12719,6 +12807,13 @@ export interface components {
             unitCostSnapshot?: number | null;
             sale?: components["schemas"]["SaleDto"];
         };
+        OrderLineWorkspaceDto: {
+            /** Format: uuid */
+            saleId?: string;
+            returns?: components["schemas"]["ReturnDto"][] | null;
+            refunds?: components["schemas"]["RefundDto"][] | null;
+            corrections?: components["schemas"]["SaleCorrectionDto"][] | null;
+        };
         OrderListDto: {
             items?: components["schemas"]["OrderSummaryDto"][] | null;
             /** Format: int32 */
@@ -12787,6 +12882,10 @@ export interface components {
             stage?: string | null;
             availableActions?: string[] | null;
             blockers?: string[] | null;
+        };
+        OrderWorkspaceDto: {
+            order?: components["schemas"]["OrderDetailDto"];
+            lineDetails?: components["schemas"]["OrderLineWorkspaceDto"][] | null;
         };
         OrgReferenceOverrideDto: {
             /** Format: uuid */
@@ -14419,6 +14518,8 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
             isActive?: boolean;
+            /** Format: int32 */
+            itemCount?: number | null;
         };
         StoreListingDto: {
             /** Format: uuid */

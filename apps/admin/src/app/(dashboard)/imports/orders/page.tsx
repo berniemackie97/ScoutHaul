@@ -8,6 +8,7 @@ import { CancelledAfterSalePanel } from "./cancelled-panel";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Orders to match" };
 
 
 export default async function PlatformOrdersPage() {

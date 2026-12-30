@@ -214,12 +214,10 @@ public sealed class InventoryPhoto : EntityBase, IOrganizationScoped
     public required string ContentType { get; set; }
 
     /// <summary>
-    /// The image itself, held in the database. It is null once the photo lives in object storage, which is where
-    /// photos are kept when one is configured: image bytes are by far the largest thing this schema stores, and
-    /// every one of them would otherwise be carried by every backup, restore and write-ahead log record.
+    /// The image bytes. Null means "not loaded" on a photo read from the database: reading photos never brings their
+    /// images along, so whoever needs them asks for them.
     /// </summary>
-    public byte[]? OriginalBytes { get; set; }
-    public byte[]? ThumbnailBytes { get; set; }
+    public InventoryPhotoContent? Content { get; set; }
 
     /// <summary>
     /// Where the image lives in object storage, or null while it is still held in the database. Exactly one of the
@@ -231,6 +229,18 @@ public sealed class InventoryPhoto : EntityBase, IOrganizationScoped
     public long ThumbnailByteSize { get; set; }
     public int? Width { get; set; }
     public int? Height { get; set; }
+}
+
+/// <summary>
+/// The images of one photo while they are held in the database: the same row as <see cref="InventoryPhoto"/>, kept
+/// apart because it is by far the largest thing this schema stores. Both are null once the photo lives in object storage.
+/// </summary>
+public sealed class InventoryPhotoContent
+{
+    /// <summary>The photo's own id.</summary>
+    public Guid Id { get; set; }
+    public byte[]? OriginalBytes { get; set; }
+    public byte[]? ThumbnailBytes { get; set; }
 }
 
 public sealed class InventoryIssue : EntityBase, IOrganizationScoped

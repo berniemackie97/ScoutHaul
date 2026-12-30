@@ -1,3 +1,4 @@
+using HaulScout.Application.Common;
 using HaulScout.Application.Contracts;
 using HaulScout.Application.Security;
 using HaulScout.Domain;
@@ -13,11 +14,31 @@ public sealed class InventoryQueryService(IInventoryStore inventory, ICurrentUse
 {
     private const int ListLimit = 200;
     private const int MaxPageSize = 100;
+    private const int MaxBatchSize = 100;
 
     public async Task<InventoryItemDto?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         InventoryItem? item = await inventory.FindDetailAsync(currentUser.OrganizationId, id, cancellationToken);
         return item?.ToDto();
+    }
+
+    /// <summary>The items asked for, in the order asked. Ids that match nothing here are left out.</summary>
+    public async Task<AppResult<IReadOnlyList<InventoryItemDto>>> GetManyAsync(BatchInventoryRequest request, CancellationToken cancellationToken)
+    {
+        Guid[] ids = (request.Ids ?? []).Distinct().ToArray();
+        if (ids.Length > MaxBatchSize)
+        {
+            return AppResult<IReadOnlyList<InventoryItemDto>>.Validation($"Ask for at most {MaxBatchSize} items at a time.");
+        }
+
+        if (ids.Length == 0)
+        {
+            return AppResult<IReadOnlyList<InventoryItemDto>>.Ok([]);
+        }
+
+        Dictionary<Guid, InventoryItem> found = (await inventory.ListDetailsAsync(currentUser.OrganizationId, ids, cancellationToken))
+            .ToDictionary(item => item.Id);
+        return AppResult<IReadOnlyList<InventoryItemDto>>.Ok(ids.Where(found.ContainsKey).Select(id => found[id].ToDto()).ToArray());
     }
 
     public async Task<IReadOnlyList<InventoryItemDto>> ListAsync(
@@ -67,11 +88,11 @@ public sealed class InventoryQueryService(IInventoryStore inventory, ICurrentUse
             organizationId, pageItems.Select(item => item.Id).ToArray(), cancellationToken);
 
         // Tab counts ignore the group and stage being shown, so every tab says what it holds.
-        IReadOnlyList<InventoryScalars> everyGroup = filter.Lifecycle is null && filter.Status is null
-            ? scalars
-            : await inventory.ListScalarsAsync(organizationId, filter with { Lifecycle = null, Status = null }, cancellationToken);
+        IReadOnlyDictionary<InventoryStatus, int> byStatus = filter.Lifecycle is null && filter.Status is null
+            ? scalars.CountBy(item => item.Status).ToDictionary()
+            : await inventory.CountByStatusAsync(organizationId, filter with { Lifecycle = null, Status = null }, cancellationToken);
         IReadOnlyList<InventoryLifecycleCountDto> lifecycleCounts = Enum.GetValues<InventoryLifecycleGroup>()
-            .Select(group => new InventoryLifecycleCountDto(group, everyGroup.Count(item => InventoryLifecycle.Group(item.Status) == group)))
+            .Select(group => new InventoryLifecycleCountDto(group, byStatus.Where(entry => InventoryLifecycle.Group(entry.Key) == group).Sum(entry => entry.Value)))
             .ToArray();
 
         return new InventoryListDto(

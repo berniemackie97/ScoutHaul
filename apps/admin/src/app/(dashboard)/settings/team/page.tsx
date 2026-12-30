@@ -5,6 +5,7 @@ import { TeamAccess } from "./team-access";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Team" };
 
 export default async function TeamAccessPage() {
   const refused = await refusal("/settings/team");

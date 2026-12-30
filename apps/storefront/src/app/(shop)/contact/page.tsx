@@ -43,7 +43,7 @@ export default function ContactPage() {
           <Reveal key={method.label} delay={index * 80}>
             <Link
               href={method.href}
-              className="group block h-full border border-rule bg-background p-6 transition-transform hover:-translate-y-1"
+              className="group block h-full border border-rule bg-background p-6 transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
               target={method.href.startsWith("http") ? "_blank" : undefined}
               rel={method.href.startsWith("http") ? "noreferrer" : undefined}
             >

@@ -46,9 +46,9 @@ public class StorefrontCatalogTests
         {
             seed.Organizations.Add(new Organization { Id = org, Name = "Overhaul Trading" });
             // Sellable: listed + priced.
-            seed.InventoryItems.Add(new InventoryItem { Title = "Listed item", Status = InventoryStatus.Listed, Quantity = 1, EstimatedSalePrice = 25m, Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] } } });
+            seed.InventoryItems.Add(new InventoryItem { Title = "Listed item", Status = InventoryStatus.Listed, Quantity = 1, EstimatedSalePrice = 25m, Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } } });
             // Sellable: listed + priced even at Quantity 0 (operators use 0 for single, untracked items).
-            seed.InventoryItems.Add(new InventoryItem { Title = "Listed single", Status = InventoryStatus.Listed, Quantity = 0, EstimatedSalePrice = 30m, Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] } } });
+            seed.InventoryItems.Add(new InventoryItem { Title = "Listed single", Status = InventoryStatus.Listed, Quantity = 0, EstimatedSalePrice = 30m, Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } } });
             // Not sellable: still a draft.
             seed.InventoryItems.Add(new InventoryItem { Title = "Draft item", Status = InventoryStatus.Draft, Quantity = 1, EstimatedSalePrice = 20m });
             // Not sellable: listed but unpriced.
@@ -101,7 +101,7 @@ public class StorefrontCatalogTests
                 SerialNumber = "PRIVATE-SERIAL",
                 Weight = 3.2m,
                 WeightUnit = WeightUnit.Pounds,
-                Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] } },
+                Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } },
             });
             await seed.SaveChangesAsync();
         }
@@ -141,14 +141,14 @@ public class StorefrontCatalogTests
                 Status = InventoryStatus.Listed,
                 Quantity = 1,
                 EstimatedSalePrice = 20m,
-                Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1, 2], ThumbnailBytes = [3, 4] } }
+                Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1, 2], ThumbnailBytes = [3, 4] } } }
             };
             InventoryItem draft = new()
             {
                 Title = "Private",
                 Status = InventoryStatus.Draft,
                 Quantity = 1,
-                Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [5], ThumbnailBytes = [6] } }
+                Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [5], ThumbnailBytes = [6] } } }
             };
             seed.InventoryItems.AddRange(listed, draft);
             await seed.SaveChangesAsync();
@@ -179,7 +179,7 @@ public class StorefrontCatalogTests
             Status = InventoryStatus.Listed,
             Quantity = 1,
             EstimatedSalePrice = 20m,
-            Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1, 2], ThumbnailBytes = [3, 4] } }
+            Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1, 2], ThumbnailBytes = [3, 4] } } }
         };
         await using (HaulScoutDbContext seed = new(options, seedTenant))
         {
@@ -232,5 +232,64 @@ public class StorefrontCatalogTests
         ActionResult<StorefrontPageDto<StorefrontListingDto>> result = await controller.Browse(category: null, search: null, page: 1, pageSize: 24);
 
         ProblemAssert.Invalid(result.Result);
+    }
+
+    [Fact]
+    public async Task Browse_filters_sorts_and_pages_in_one_stable_order()
+    {
+        Guid org = Guid.NewGuid();
+        DbContextOptions<HaulScoutDbContext> options = new DbContextOptionsBuilder<HaulScoutDbContext>()
+            .UseInMemoryDatabase(nameof(Browse_filters_sorts_and_pages_in_one_stable_order))
+            .Options;
+        TenantContext tenant = new();
+        tenant.SetOrganization(org);
+        await using HaulScoutDbContext db = new(options, tenant);
+        db.Organizations.Add(new Organization { Id = org, Name = "Overhaul Trading" });
+        DateTimeOffset day = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        foreach ((string title, decimal price, string category) in new[] { ("Lamp", 30m, "Home"), ("Mug", 10m, "Home"), ("Coat", 90m, "Clothing"), ("Plate", 10m, "Home") })
+        {
+            db.InventoryItems.Add(new InventoryItem
+            {
+                Title = title,
+                Category = category,
+                Status = InventoryStatus.Listed,
+                EstimatedSalePrice = price,
+                Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } },
+            });
+        }
+
+        await db.SaveChangesAsync();
+        foreach (StoreListing listing in await db.StoreListings.ToListAsync())
+        {
+            listing.IsFeatured = listing.Title == "Coat";
+            listing.PublishedAt = day.AddDays(listing.Title == "Lamp" ? 5 : 0);
+        }
+
+        await db.SaveChangesAsync();
+        StorefrontController controller = NewController(db, tenant, org);
+        async Task<string[]> TitlesAsync(string? sort = null, decimal? maxPrice = null, bool? featured = null) =>
+            [.. (await controller.Browse(null, null, maxPrice: maxPrice, featured: featured, sort: sort)).Value!.Items.Select(item => item.Title)];
+
+        Assert.Equal(["Coat", "Lamp"], (await TitlesAsync()).Take(2));
+        Assert.Equal(await TitlesAsync(), await TitlesAsync("not-a-sort"));
+        Assert.Equal("Lamp", (await TitlesAsync("newest"))[0]);
+        Assert.Equal(["Lamp", "Coat"], (await TitlesAsync("price_asc")).Skip(2));
+        Assert.Equal(["Coat", "Lamp"], (await TitlesAsync("price_desc")).Take(2));
+        Assert.Equal(["Coat"], await TitlesAsync(featured: true));
+        Assert.Equal(3, (await TitlesAsync(maxPrice: 30m)).Length);
+
+        // Mug and Plate cost the same; one to a page, each still appears exactly once.
+        List<Guid> paged = [];
+        for (int page = 1; page <= 4; page++)
+        {
+            paged.Add(Assert.Single((await controller.Browse(null, null, page: page, pageSize: 1, sort: "price_asc")).Value!.Items).Id);
+        }
+
+        Assert.Equal(4, paged.Distinct().Count());
+
+        OkObjectResult categories = Assert.IsType<OkObjectResult>((await controller.Categories(CancellationToken.None)).Result);
+        Assert.Equal(
+            [("Home", 3), ("Clothing", 1)],
+            Assert.IsAssignableFrom<IReadOnlyList<StoreCategoryDto>>(categories.Value).Select(entry => (entry.Name, entry.ItemCount!.Value)));
     }
 }

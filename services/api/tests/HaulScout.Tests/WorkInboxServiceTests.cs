@@ -155,4 +155,24 @@ public sealed class WorkInboxServiceTests
         Assert.Equal(2, cost.Count);
         Assert.Equal("/inventory?lifecycle=Active&attention=MissingCost", cost.ActionHref);
     }
+
+    [Fact]
+    public async Task In_transit_counts_every_shipped_order_not_one_page_of_them()
+    {
+        (WorkInboxService work, HaulScoutDbContext db, Guid org) = Harness();
+        db.Orders.AddRange(Enumerable.Range(0, 60).Select(index =>
+        {
+            Order order = Paid(org, $"SH-T{index}", Now.AddDays(-2));
+            order.Status = OrderStatus.Shipped;
+            order.ShippedAt = Now.AddDays(-1);
+            return order;
+        }));
+        db.Orders.AddRange(Enumerable.Range(0, 55).Select(index => Paid(org, $"SH-P{index}", Now.AddHours(-2))));
+        await db.SaveChangesAsync();
+
+        WorkInboxDto inbox = await work.BuildAsync(CancellationToken.None);
+
+        Assert.Equal(60, inbox.InTransit);
+        Assert.Equal(50, inbox.Lanes.Single(lane => lane.Key == WorkInboxService.Pack).Tasks.Count);
+    }
 }

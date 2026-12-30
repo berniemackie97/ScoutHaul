@@ -35,7 +35,7 @@ export default function PurchaseDetailScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function load(showRefresh = false) {
+  const load = useCallback(async (showRefresh = false) => {
     if (!id) return;
     if (showRefresh) setRefreshing(true);
     try {
@@ -47,9 +47,9 @@ export default function PurchaseDetailScreen() {
       setIsLoading(false);
       setRefreshing(false);
     }
-  }
+  }, [id]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [id]));
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   if (isLoading) {
     return (

@@ -1,23 +1,26 @@
 import Link from "next/link";
-import { Boxes, DollarSign, PackageCheck, Plus, Search, TrendingUp, X } from "lucide-react";
+import { Boxes, DollarSign, PackageCheck, Plus, TrendingUp, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
-import { Input, formatCurrency } from "@overhaul/ui";
-import { PageHeader } from "@/components/list/list-search";
+import { formatCurrency } from "@overhaul/ui";
+import { ListSearch, PageHeader } from "@/components/list/list-search";
 import { Pager } from "@/components/list/pager";
 import { StatCard, StatRow } from "@/components/list/stat-card";
+import { LoadError } from "@/components/feedback/load-error";
+import { NativeSelect } from "@/components/native-select";
 import {
   INVENTORY_STATUSES,
   LIFECYCLE_GROUP_VALUES,
   inventoryStatusLabel,
-  type InventoryItem,
   type InventoryLifecycleGroup,
   type InventoryStatus,
 } from "@/features/inventory/inventory-operations";
 import { getApiAssetUrl, getApiClient } from "@/lib/api";
+import { errorMessage } from "@/lib/api-error";
 import { refusal } from "@/lib/page-access";
 import { InventoryTable, type InventoryTableRow } from "./inventory-table";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Inventory" };
 
 type InventoryAttention = components["schemas"]["InventoryAttention"];
 const ATTENTION_LABELS: Record<InventoryAttention, string> = {
@@ -46,7 +49,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const search = one(query.q)?.trim() ?? "";
   const status = INVENTORY_STATUSES.includes(one(query.status) as InventoryStatus) ? (one(query.status) as InventoryStatus) : undefined;
   const attention = one(query.attention) && one(query.attention)! in ATTENTION_LABELS ? (one(query.attention) as InventoryAttention) : undefined;
-  // A link that already names a stage or a problem means "all of those", whatever lifecycle they are in.
   const requested = one(query.lifecycle);
   const tab: InventoryLifecycleGroup | "All" =
     requested === "All" || LIFECYCLE_GROUP_VALUES.includes(requested as InventoryLifecycleGroup)
@@ -59,7 +61,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const page = Math.max(1, Number(query.page) || 1);
 
   const api = await getApiClient();
-  const { data } = await api.GET("/api/inventory/browse", {
+  const { data, error } = await api.GET("/api/inventory/browse", {
     params: {
       query: {
         status,
@@ -75,18 +77,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
     },
   });
 
-  const factsById = new Map((data?.facts ?? []).map((facts) => [facts.inventoryItemId, facts]));
-  const rows: InventoryTableRow[] = ((data?.items ?? []) as InventoryItem[]).map((item) => ({
-    ...item,
-    thumbnailUrl: getApiAssetUrl(item.heroPhotoThumbnailUrl),
-    facts: item.id ? factsById.get(item.id) : undefined,
-  }));
-  const summary = data?.summary;
-  const counts = new Map((data?.lifecycleCounts ?? []).map((entry) => [entry.group, entry.count ?? 0]));
-  const countFor = (key: InventoryLifecycleGroup | "All") =>
-    key === "All" ? [...counts.values()].reduce((sum, value) => sum + value, 0) : (counts.get(key) ?? 0);
-
-  // "In stock" is the default only with no stage or problem filter, so name it whenever it is not implied.
   const lifecycleParam = (key: InventoryLifecycleGroup | "All") => (key === "Active" && !status && !attention ? undefined : key);
   const href = (updates: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -97,22 +87,46 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   };
   const filtered = Boolean(search || status || attention);
 
+  if (!data) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Control"
+          title="Inventory"
+          description="Every item from intake to sale. Select items to move them to a shelf, set their stage, or archive them."
+        />
+        <LoadError title="Inventory could not be loaded" message={errorMessage(error, "The inventory list did not come back. Try again.")} />
+      </div>
+    );
+  }
+
+  const factsById = new Map((data.facts ?? []).map((facts) => [facts.inventoryItemId, facts]));
+  const rows: InventoryTableRow[] = (data.items ?? []).map((item) => ({
+    ...item,
+    thumbnailUrl: getApiAssetUrl(item.heroPhotoThumbnailUrl),
+    facts: item.id ? factsById.get(item.id) : undefined,
+  }));
+  const summary = data.summary;
+  const counts = new Map((data.lifecycleCounts ?? []).map((entry) => [entry.group, entry.count ?? 0]));
+  const countFor = (key: InventoryLifecycleGroup | "All") =>
+    key === "All" ? [...counts.values()].reduce((sum, value) => sum + value, 0) : (counts.get(key) ?? 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operations"
+        eyebrow="Control"
         title="Inventory"
         description="Every item from intake to sale. Select items to move them to a shelf, set their stage, or archive them."
         action={
-          <Link href="/inventory/add" className="bg-brand-600 hover:bg-brand-700 inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-white">
+          <Link href="/inventory/add" className="bg-brand-600 hover:bg-brand-700 focus-visible:ring-ring inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2">
             <Plus className="h-4 w-4" /> Add inventory
           </Link>
         }
       />
 
       <StatRow columns={4}>
-        <StatCard label="In stock" value={String(summary?.activeItems ?? 0)} detail="Unsold items matching this view" icon={Boxes} />
-        <StatCard label="Ready or listed" value={String(summary?.readyOrListed ?? 0)} detail="Can be sold today" icon={PackageCheck} />
+        <StatCard label="In stock" value={String(summary?.activeItems ?? 0)} detail="Unsold items matching this view" icon={Boxes} href="/inventory" />
+        <StatCard label="Ready or listed" value={String(summary?.readyOrListed ?? 0)} detail="Can be sold today" icon={PackageCheck} href="/inventory?status=ReadyToList" />
         <StatCard label="Cost tied up" value={formatCurrency(summary?.capitalDeployed ?? 0)} detail="What these items cost you" icon={DollarSign} />
         <StatCard label="Expected value" value={formatCurrency(summary?.estimatedResaleValue ?? 0)} detail="At your expected prices" icon={TrendingUp} />
       </StatRow>
@@ -124,7 +138,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               key={entry.key}
               href={href({ lifecycle: lifecycleParam(entry.key), page: undefined })}
               aria-current={tab === entry.key ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${
+              className={`focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition focus-visible:outline-none focus-visible:ring-2 ${
                 tab === entry.key ? "bg-foreground text-background border-foreground" : "text-muted-foreground hover:bg-muted"
               }`}
             >
@@ -133,21 +147,18 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             </Link>
           ))}
         </nav>
-        <form className="flex flex-1 flex-wrap items-center gap-2 lg:max-w-xl lg:justify-end" action="/inventory">
-          {lifecycleParam(tab) && <input type="hidden" name="lifecycle" value={tab} />}
-          {attention && <input type="hidden" name="attention" value={attention} />}
-          <label className="relative min-w-[220px] flex-1">
-            <Search className="text-muted-foreground absolute left-3 top-2.5 h-4 w-4" aria-hidden />
-            <Input name="q" defaultValue={search} placeholder="Search title, brand, SKU or location" className="h-9 pl-9" />
-          </label>
-          <select name="status" defaultValue={status ?? ""} aria-label="Stage" className="border-input bg-background h-9 rounded-md border px-2 text-sm">
-            <option value="">Any stage</option>
-            {INVENTORY_STATUSES.map((value) => (
-              <option key={value} value={value}>{inventoryStatusLabel(value)}</option>
-            ))}
-          </select>
-          <button type="submit" className="hover:bg-muted h-9 rounded-md border px-3 text-sm font-medium">Search</button>
-        </form>
+        <div className="flex-1 lg:max-w-xl">
+          <ListSearch defaultValue={search} placeholder="Search title, brand, SKU or location">
+            {lifecycleParam(tab) && <input type="hidden" name="lifecycle" value={tab} />}
+            {attention && <input type="hidden" name="attention" value={attention} />}
+            <NativeSelect name="status" defaultValue={status ?? ""} aria-label="Stage" className="h-10">
+              <option value="">Any stage</option>
+              {INVENTORY_STATUSES.map((value) => (
+                <option key={value} value={value}>{inventoryStatusLabel(value)}</option>
+              ))}
+            </NativeSelect>
+          </ListSearch>
+        </div>
       </div>
 
       {filtered && (
@@ -160,14 +171,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       )}
 
       {rows.length === 0 ? (
-        <div className="bg-muted/20 text-muted-foreground rounded-xl border border-dashed p-12 text-center text-sm">
+        <div className="bg-muted/20 text-muted-foreground rounded-lg border border-dashed p-12 text-center text-sm">
           {filtered ? "Nothing matches these filters." : tab === "Active" ? "No items in stock yet. Add your first item to get started." : "Nothing here yet."}
         </div>
       ) : (
         <InventoryTable items={rows} sort={sort} desc={desc} />
       )}
 
-      <Pager page={data?.page ?? 1} pageCount={data?.pageCount ?? 1} total={data?.total ?? 0} noun="item" />
+      <Pager page={data.page ?? 1} pageCount={data.pageCount ?? 1} total={data.total ?? 0} noun="item" />
     </div>
   );
 }

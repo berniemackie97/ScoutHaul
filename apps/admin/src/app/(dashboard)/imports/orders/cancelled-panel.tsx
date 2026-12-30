@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, Card, formatCurrency, formatDate } from "@overhaul/ui";
+import { useConfirm } from "@/components/confirm-dialog";
 import { resolveCancellation, type ActionResult } from "./actions";
 
 type PlatformOrder = components["schemas"]["PlatformOrderDto"];
@@ -41,9 +42,11 @@ export function CancelledAfterSalePanel({ orders }: { orders: PlatformOrder[] })
 function CancelledOrder({ order }: { order: PlatformOrder }) {
   const [state, submit, pending] = useActionState(resolveCancellation, idle);
   const [note, setNote] = useState("");
+  const { confirm, dialog } = useConfirm();
 
   return (
     <Card className="space-y-3 p-4">
+      {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
@@ -87,14 +90,23 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
           variant="destructive"
           size="sm"
           disabled={pending}
-          onClick={(event) => {
-            if (
-              !window.confirm(
-                `Reverse the sale for ${order.platform} order ${order.externalOrderId}?\n\n`
-                  + "Its item goes back into stock and the money comes off the books.",
-              )
-            ) {
-              event.preventDefault();
+          onClick={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget.form;
+            const ok = await confirm({
+              title: `Reverse the sale for ${order.platform} order ${order.externalOrderId}?`,
+              description: "Its item goes back into stock and the money comes off the books.",
+              confirmLabel: "Reverse the sale",
+              destructive: true,
+            });
+            if (ok && form) {
+              const outcome = document.createElement("input");
+              outcome.type = "hidden";
+              outcome.name = "outcome";
+              outcome.value = "Reversed";
+              form.appendChild(outcome);
+              form.requestSubmit();
+              outcome.remove();
             }
           }}
         >

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef } from 'react';
+import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { radius, spacing, type ToneKey } from './theme';
@@ -17,7 +17,7 @@ export function ActionCard({ icon, title, subtitle, tone = 'neutral', onPress }:
   const { colors: col, shadows: s } = useAppTheme();
   const tones = useTones();
   const t = tones[tone];
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   function handlePressIn() {
     if (!onPress) return;

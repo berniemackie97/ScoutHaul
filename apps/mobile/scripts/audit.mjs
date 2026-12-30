@@ -37,6 +37,11 @@ const deferred = {
   // Every fix is in 8.x, which refuses the streaming `extract()` the CLI calls ("extract needs input or
   // file"), so an override breaks `expo prebuild`. Expo CLI 58 no longer depends on it.
   tar: 'the Expo SDK 58 upgrade (@expo/cli 58)',
+
+  // GHSA-wp8c-jm64-5g84 — `parse5` < 8.1.1 can throw on malformed low-surrogate HTML input. Reached only
+  // through `jest-expo` -> `jest-environment-jsdom` -> `jsdom` during local/CI Jest test runs; nothing
+  // ships in the mobile bundle. Fixed in `jest-expo` 58 (semver major tied to Expo SDK 58).
+  parse5: 'the Expo SDK 58 upgrade (jest-expo 58)',
 };
 
 const run = promisify(execFile);

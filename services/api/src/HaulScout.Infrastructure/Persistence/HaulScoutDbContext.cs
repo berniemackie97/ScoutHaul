@@ -99,6 +99,7 @@ public sealed class HaulScoutDbContext(
         await Storefront.StoreListingSynchronizer.ApplyAsync(
             this, Storefront.StoreListingSynchronizer.CollectAffectedItemIds(ChangeTracker), Clock.GetUtcNow(), cancellationToken);
         ApplyTenantToNewEntities();
+        TouchPhotosWithNewContent();
         StampEntities(ChangeTracker.Entries<EntityBase>());
         return await base.SaveChangesAsync(cancellationToken);
     }
@@ -108,6 +109,7 @@ public sealed class HaulScoutDbContext(
         Storefront.StoreListingSynchronizer.Apply(
             this, Storefront.StoreListingSynchronizer.CollectAffectedItemIds(ChangeTracker), Clock.GetUtcNow());
         ApplyTenantToNewEntities();
+        TouchPhotosWithNewContent();
         StampEntities(ChangeTracker.Entries<EntityBase>());
         return base.SaveChanges();
     }
@@ -348,7 +350,12 @@ public sealed class HaulScoutDbContext(
             entity.HasIndex(item => new { item.InventoryItemId, item.IsHero });
             entity.HasOne(item => item.Organization).WithMany().HasForeignKey(item => item.OrganizationId);
             entity.HasOne(item => item.InventoryItem).WithMany(item => item.Photos).HasForeignKey(item => item.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
+            // Not an owned type: EF loads those with their owner every time, which is what this split prevents.
+            entity.HasOne(item => item.Content).WithOne().HasForeignKey<InventoryPhotoContent>(content => content.Id);
+            entity.Navigation(item => item.Content).IsRequired();
         });
+
+        modelBuilder.Entity<InventoryPhotoContent>().ToTable("InventoryPhotos");
 
         modelBuilder.Entity<InventoryIssue>(entity =>
         {
@@ -1229,6 +1236,19 @@ public sealed class HaulScoutDbContext(
     private void ConfigureOrgFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : class, IOrganizationScoped
     {
         modelBuilder.Entity<TEntity>().HasQueryFilter(entity => TenantFilterId == null || entity.OrganizationId == TenantFilterId);
+    }
+
+    /// <summary>A photo's version tag is its UpdatedAt, so replacing only its images has to move that too.</summary>
+    private void TouchPhotosWithNewContent()
+    {
+        foreach (EntityEntry<InventoryPhoto> photo in ChangeTracker.Entries<InventoryPhoto>())
+        {
+            if (photo.State == EntityState.Unchanged
+                && photo.Reference(item => item.Content).TargetEntry?.State is EntityState.Added or EntityState.Modified)
+            {
+                photo.Property(item => item.UpdatedAt).IsModified = true;
+            }
+        }
     }
 
     private static void StampEntities(IEnumerable<EntityEntry<EntityBase>> entries)

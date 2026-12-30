@@ -6,6 +6,7 @@ import { refusal } from "@/lib/page-access";
 import { RegistrationForm } from "./registration-form";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Tax registration" };
 
 export default async function SalesTaxSettingsPage() {
   const refused = await refusal("/tax/settings");
@@ -20,7 +21,7 @@ export default async function SalesTaxSettingsPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden /> Sales tax
       </Link>
       <PageHeader
-        eyebrow="Compliance"
+        eyebrow="Intelligence"
         title="Florida registration"
         description="Copy these from your Certificate of Registration (DR-11) and your eServices account. They decide which returns are owed and what prints on each worksheet."
       />

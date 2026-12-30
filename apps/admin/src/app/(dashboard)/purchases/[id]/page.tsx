@@ -9,6 +9,7 @@ import { AttachItems } from "./attach-items";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Purchase" };
 
 const methodLabel: Record<string, string> = {
   Equal: "Equal split",

@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using HaulScout.Api.Authorization;
 using HaulScout.Api.Middleware;
 using HaulScout.Application.Security;
 using HaulScout.Domain.Entities;
@@ -22,7 +25,7 @@ public sealed class IdempotencyTests(PostgresFixture postgres)
     {
         public Guid OrganizationId => organizationId;
         public Guid? ActiveOrganizationId => organizationId;
-        public Guid UserId { get; } = Guid.NewGuid();
+        public Guid UserId { get; } = new("7b0f3a5e-0d56-4c52-9f0e-0a4b7f0c1d11");
         public Task ResolveAsync() => Task.CompletedTask;
     }
 
@@ -33,22 +36,25 @@ public sealed class IdempotencyTests(PostgresFixture postgres)
         context.Request.Path = "/api/sales";
         context.Request.Headers["X-Idempotency-Key"] = key;
         context.Response.Body = new MemoryStream();
+        // Only endpoints that act for an organization take part.
+        context.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new RequireOrganizationMemberAttribute()), "sales"));
         return context;
     }
 
     /// <summary>Runs the middleware, counting how many times the work underneath it actually ran.</summary>
     private static async Task<HttpContext> RunAsync(
-        HaulScoutDbContext db, Guid org, string key, Func<HttpContext, Task> work)
+        HaulScoutDbContext db, Guid org, string key, Func<HttpContext, Task> work, TimeProvider? clock = null)
     {
         DefaultHttpContext context = Request(key);
-        IdempotencyMiddleware middleware = new(new RequestDelegate(work));
-        await middleware.InvokeAsync(context, db, new StubUser(org));
+        IdempotencyMiddleware middleware = new(new RequestDelegate(work), NullLogger<IdempotencyMiddleware>.Instance);
+        await middleware.InvokeAsync(context, db, new StubUser(org), null!, clock ?? TimeProvider.System);
         return context;
     }
 
     private static Task Succeeds(HttpContext context)
     {
         context.Response.StatusCode = StatusCodes.Status200OK;
+        context.Response.ContentType = "application/json; charset=utf-8";
         return context.Response.WriteAsync("""{"id":"sale-1"}""");
     }
 
@@ -147,10 +153,31 @@ public sealed class IdempotencyTests(PostgresFixture postgres)
         context.Response.Body = new MemoryStream();
 
         int ran = 0;
-        await new IdempotencyMiddleware(new RequestDelegate(_ => { ran++; return Task.CompletedTask; }))
-            .InvokeAsync(context, db, new StubUser(org));
+        await new IdempotencyMiddleware(new RequestDelegate(_ => { ran++; return Task.CompletedTask; }), NullLogger<IdempotencyMiddleware>.Instance)
+            .InvokeAsync(context, db, new StubUser(org), null!, TimeProvider.System);
 
         Assert.Equal(1, ran);
-        Assert.Empty(await db.IdempotencyRecords.ToListAsync());
+        Assert.Empty(await db.IdempotencyRecords.Where(record => record.OrganizationId == org).ToListAsync());
+    }
+
+    [Fact]
+    public async Task An_abandoned_claim_is_taken_over_and_its_late_finish_changes_nothing()
+    {
+        // The first request hangs past the timeout. The retry does the work; when the first one finally
+        // ends, it must not release or overwrite a claim that is no longer its own.
+        (HaulScoutDbContext db, Guid org, _) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext second = postgres.NewContext(org);
+        FakeTimeProvider later = new(DateTimeOffset.UtcNow + IdempotencyMiddleware.ClaimTimeout + TimeSpan.FromSeconds(5));
+        HttpContext? retry = null;
+
+        await RunAsync(db, org, "key-6", async context =>
+        {
+            retry = await RunAsync(second, org, "key-6", Succeeds, later);
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        });
+
+        Assert.Equal(200, retry!.Response.StatusCode);
+        IdempotencyRecord record = await db.IdempotencyRecords.AsNoTracking().SingleAsync(item => item.OrganizationId == org);
+        Assert.Contains("sale-1", record.ResponseJson!);
     }
 }

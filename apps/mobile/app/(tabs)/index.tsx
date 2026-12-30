@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../src/api';
@@ -23,50 +23,52 @@ import { useColors } from '../../src/context/ThemeContext';
 import { getPendingSyncCount, getWorkspaceProfile, type AppWorkspaceProfile } from '../../src/db/localStore';
 import { reportRange } from '../../src/domain/reports';
 import type { BusinessReport, DashboardSummary } from '../../src/domain/types';
+import { useApiResource } from '../../src/hooks/useApiResource';
 import { useConnectivity } from '../../src/hooks/useConnectivity';
 import { formatMoney } from '../../src/utils/money';
+
+type DashboardSnapshot = {
+  summary: DashboardSummary | null;
+  report: BusinessReport | null;
+  pendingSync: number;
+  workspaceProfile: AppWorkspaceProfile | null;
+};
 
 export default function DashboardScreen() {
   const c = useColors();
   const connectivity = useConnectivity();
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [report, setReport] = useState<BusinessReport | null>(null);
-  const [pendingSync, setPendingSync] = useState(0);
-  const [workspaceProfile, setWorkspaceProfile] = useState<AppWorkspaceProfile | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
-  const refresh = useCallback(async (showRefreshing = false) => {
-    if (showRefreshing) setRefreshing(true);
-    try {
-      const syncCount = await getPendingSyncCount();
-      setWorkspaceProfile(await getWorkspaceProfile());
-      setPendingSync(syncCount);
+  const fetchDashboard = useCallback(async (): Promise<DashboardSnapshot> => {
+    const [pendingSync, workspaceProfile] = await Promise.all([
+      getPendingSyncCount(),
+      getWorkspaceProfile(),
+    ]);
 
-      if (connectivity.isOnline && authStore.isAuthenticated) {
-        const range = reportRange('30d');
-        const [dashboardSummary, businessReport] = await Promise.all([
-          api.dashboard(),
-          api.reportOverview({ from: range.from, to: range.to }).catch(() => null),
-        ]);
-        setSummary(dashboardSummary);
-        setReport(businessReport);
-        setError(null);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Dashboard unavailable.');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
+    if (!connectivity.isOnline || !authStore.isAuthenticated) {
+      return { summary: null, report: null, pendingSync, workspaceProfile };
     }
+
+    const range = reportRange('30d');
+    const [summary, report] = await Promise.all([
+      api.dashboard(),
+      api.reportOverview({ from: range.from, to: range.to }).catch(() => null),
+    ]);
+    return { summary, report, pendingSync, workspaceProfile };
   }, [connectivity.isOnline]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh]),
-  );
+  const {
+    data,
+    error,
+    isLoading,
+    isRefreshing: refreshing,
+    refresh,
+    reload,
+  } = useApiResource(fetchDashboard, { cacheKey: 'home:dashboard' });
+
+  const summary = data?.summary ?? null;
+  const report = data?.report ?? null;
+  const pendingSync = data?.pendingSync ?? 0;
+  const workspaceProfile = data?.workspaceProfile ?? null;
 
   const unlisted = summary?.unlistedInventoryCount ?? 0;
   const stale = summary?.staleInventoryCount ?? 0;
@@ -76,7 +78,7 @@ export default function DashboardScreen() {
   return (
     <Screen
       refreshing={refreshing}
-      onRefresh={() => void refresh(true)}
+      onRefresh={refresh}
       edges={['left', 'right']}
     >
       <LinearGradient
@@ -107,7 +109,7 @@ export default function DashboardScreen() {
       </LinearGradient>
 
       {!connectivity.isOnline ? <OfflineBanner /> : null}
-      {error ? <ErrorBanner message={error} onRetry={() => void refresh()} /> : null}
+      {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
       {isLoading && !summary ? (
         <LoadingState message="Loading dashboard..." />

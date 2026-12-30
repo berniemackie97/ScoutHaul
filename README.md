@@ -154,7 +154,7 @@ Authentication__Supabase__Audience=authenticated
 # Authentication__Supabase__JwtSecret=your-supabase-jwt-secret
 ```
 
-Supabase owns authentication sessions. HaulScout owns organizations, teams, roles, permissions, inventory, routes, budgets, and billing state. When `StubAuth__DefaultOrganizationId` is present, development requests can still fall back to stub headers, but a valid Supabase bearer token takes precedence.
+Supabase owns authentication sessions. HaulScout owns organizations, teams, roles, permissions, inventory, routes, budgets, and billing state.
 
 ## Offline Rules
 

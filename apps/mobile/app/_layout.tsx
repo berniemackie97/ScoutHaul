@@ -15,9 +15,9 @@ import { useSyncOnReconnect } from '../src/hooks/useSyncOnReconnect';
 
 function BrandedSplash() {
   const c = useColors();
-  const logoScale = useRef(new Animated.Value(0.8)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const textOpacity = useRef(new Animated.Value(0)).current;
+  const [logoScale] = useState(() => new Animated.Value(0.8));
+  const [logoOpacity] = useState(() => new Animated.Value(0));
+  const [textOpacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.sequence([
@@ -32,7 +32,7 @@ function BrandedSplash() {
       ]),
       Animated.timing(textOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
     ]).start();
-  }, []);
+  }, [logoOpacity, logoScale, textOpacity]);
 
   return (
     <LinearGradient
@@ -159,6 +159,7 @@ function RootStack() {
 function StartupGate() {
   const router = useRouter();
   const pathname = usePathname();
+  const initialPathnameRef = useRef(pathname);
   const [isReady, setIsReady] = useState(false);
 
   // Cold boot below is not enough on its own: it is skipped whenever the bootstrap throws, and it
@@ -186,16 +187,17 @@ function StartupGate() {
 
       setIsReady(true);
 
+      const currentPath = initialPathnameRef.current;
       // New users or onboarding not finished → onboarding flow
       if (!profile || !profile.onboardingCompleted) {
-        if (pathname !== '/onboarding' && pathname !== '/account') {
+        if (currentPath !== '/onboarding' && currentPath !== '/account') {
           router.replace('/onboarding');
         }
         return;
       }
 
       // Not authenticated and didn't explicitly choose local/offline mode → sign in
-      if (!authStore.isAuthenticated && profile.accountMode !== 'local' && pathname !== '/account') {
+      if (!authStore.isAuthenticated && profile.accountMode !== 'local' && currentPath !== '/account') {
         router.replace({ pathname: '/account', params: { mode: 'signin' } });
       }
     })();
@@ -203,7 +205,7 @@ function StartupGate() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [router]);
 
   if (!isReady) {
     return <BrandedSplash />;

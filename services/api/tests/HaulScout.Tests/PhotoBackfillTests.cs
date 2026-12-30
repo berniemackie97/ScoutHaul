@@ -38,7 +38,7 @@ public sealed class PhotoBackfillTests
         }
 
         private IEnumerable<InventoryPhoto> Held() =>
-            photos.Where(photo => photo.OriginalObjectKey is null && photo.OriginalBytes is not null);
+            photos.Where(photo => photo.OriginalObjectKey is null && photo.Content?.OriginalBytes is not null);
     }
 
     private static InventoryPhoto HeldPhoto() => new()
@@ -46,8 +46,7 @@ public sealed class PhotoBackfillTests
         OrganizationId = Guid.NewGuid(),
         InventoryItemId = Guid.NewGuid(),
         ContentType = "image/jpeg",
-        OriginalBytes = [1, 2, 3],
-        ThumbnailBytes = [4, 5],
+        Content = new() { OriginalBytes = [1, 2, 3], ThumbnailBytes = [4, 5] },
         OriginalByteSize = 3,
         ThumbnailByteSize = 2,
         Width = 1600,
@@ -77,7 +76,7 @@ public sealed class PhotoBackfillTests
         Assert.All(photos.Take(2), photo =>
         {
             Assert.NotNull(photo.OriginalObjectKey);
-            Assert.Null(photo.OriginalBytes);
+            Assert.Null(photo.Content?.OriginalBytes);
         });
     }
 
@@ -94,7 +93,7 @@ public sealed class PhotoBackfillTests
 
         Assert.Equal(1, last.Moved);
         Assert.Equal(0, last.Remaining);
-        Assert.All(photos, photo => Assert.Null(photo.OriginalBytes));
+        Assert.All(photos, photo => Assert.Null(photo.Content?.OriginalBytes));
     }
 
     [Fact]
@@ -108,8 +107,8 @@ public sealed class PhotoBackfillTests
         await backfill.MoveAsync(10, CancellationToken.None);
         string? key = photo.OriginalObjectKey;
         photo.OriginalObjectKey = null;
-        photo.OriginalBytes = [1, 2, 3];
-        photo.ThumbnailBytes = [4, 5];
+        photo.Content!.OriginalBytes = [1, 2, 3];
+        photo.Content!.ThumbnailBytes = [4, 5];
         await backfill.MoveAsync(10, CancellationToken.None);
 
         Assert.Equal(key, photo.OriginalObjectKey);
@@ -121,7 +120,7 @@ public sealed class PhotoBackfillTests
     public async Task A_photo_with_no_image_at_all_is_left_alone()
     {
         InventoryPhoto empty = HeldPhoto();
-        empty.ThumbnailBytes = null;
+        empty.Content!.ThumbnailBytes = null;
         FakePhotoObjects objects = new();
 
         PhotoBackfillPass pass = await NewBackfill(objects, new FakeBackfillStore(empty)).MoveAsync(10, CancellationToken.None);

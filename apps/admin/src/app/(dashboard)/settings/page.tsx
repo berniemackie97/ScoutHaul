@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, CardDescription, CardHeader, CardTitle } from "@overhaul/ui";
 import { LockKeyhole, Settings2 } from "lucide-react";
+import { PageHeader } from "@/components/list/list-search";
 import { getApiClient } from "@/lib/api";
 import { permission, type Permission } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
@@ -8,6 +9,7 @@ import { StoreConnectionForm } from "./store-connection-form";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Settings" };
 
 
 export default async function SettingsPage() {
@@ -23,11 +25,11 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-sm text-muted-foreground">System</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Your business details, who can sign in, and the menus your team picks from.</p>
-      </header>
+      <PageHeader
+        eyebrow="System"
+        title="Settings"
+        description="Your business details, who can sign in, and the menus your team picks from."
+      />
 
       {canStore ? (
         <StoreConnectionForm

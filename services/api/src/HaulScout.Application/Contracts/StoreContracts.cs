@@ -85,7 +85,9 @@ public sealed record StoreCategoryDto(
     string? Description,
     Guid? ParentId,
     int SortOrder,
-    bool IsActive);
+    bool IsActive,
+    // How many listings a shopper can browse in it; null where the count was not asked for.
+    int? ItemCount = null);
 
 public sealed record UpsertStoreCategoryRequest(
     string Name,

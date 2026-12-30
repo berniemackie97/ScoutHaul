@@ -402,7 +402,7 @@ public class StorefrontCheckoutTests
             Status = InventoryStatus.Listed,
             EstimatedSalePrice = price,
             Quantity = 1,
-            Photos = { new InventoryPhoto { ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] } },
+            Photos = { new InventoryPhoto { ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } },
         };
 
     [Fact]

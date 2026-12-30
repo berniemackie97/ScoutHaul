@@ -26,8 +26,7 @@ public sealed class PhotoObjectStorageTests
         OrganizationId = Guid.NewGuid(),
         InventoryItemId = Guid.NewGuid(),
         ContentType = "image/webp",
-        OriginalBytes = heldInDatabase ? Original : null,
-        ThumbnailBytes = heldInDatabase ? Thumbnail : null,
+        Content = new() { OriginalBytes = heldInDatabase ? Original : null, ThumbnailBytes = heldInDatabase ? Thumbnail : null },
         OriginalByteSize = Original.Length,
         ThumbnailByteSize = Thumbnail.Length,
     };
@@ -50,8 +49,8 @@ public sealed class PhotoObjectStorageTests
         Assert.Equal("image/jpeg", objects.Stored[photo.ThumbnailObjectKey!].ContentType);
 
         // The point of the move: the row no longer carries the image.
-        Assert.Null(photo.OriginalBytes);
-        Assert.Null(photo.ThumbnailBytes);
+        Assert.Null(photo.Content?.OriginalBytes);
+        Assert.Null(photo.Content?.ThumbnailBytes);
     }
 
     [Fact]
@@ -166,8 +165,8 @@ public sealed class PhotoObjectStorageTests
 
         await store.StoreAsync(photo, NewProcessed(), CancellationToken.None);
 
-        Assert.Equal(Original, photo.OriginalBytes);
-        Assert.Equal(Thumbnail, photo.ThumbnailBytes);
+        Assert.Equal(Original, photo.Content?.OriginalBytes);
+        Assert.Equal(Thumbnail, photo.Content?.ThumbnailBytes);
         Assert.Null(photo.OriginalObjectKey);
         Assert.Equal(Original, (await store.ReadOriginalAsync(photo, CancellationToken.None))!.Bytes);
         Assert.Equal("image/jpeg", (await store.ReadThumbnailAsync(photo, CancellationToken.None))!.ContentType);

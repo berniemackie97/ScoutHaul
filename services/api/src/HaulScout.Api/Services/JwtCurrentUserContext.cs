@@ -75,12 +75,17 @@ public sealed class JwtCurrentUserContext(IHttpContextAccessor httpContextAccess
         AppUser? appUser = await db.Users
             .Include(item => item.ExternalAccounts)
             .SingleOrDefaultAsync(item => item.ExternalSubject == providerSubject);
+        bool hasAccount = appUser?.ExternalAccounts.Any(item =>
+            item.Provider == "supabase" && item.ProviderAccountId == externalSubject) == true;
 
-        appUser ??= await db.ExternalAuthAccounts
-            .Include(item => item.User)
-            .Where(item => item.Provider == "supabase" && item.ProviderAccountId == externalSubject)
-            .Select(item => item.User)
-            .SingleOrDefaultAsync();
+        if (appUser is null)
+        {
+            appUser = await db.ExternalAuthAccounts
+                .Where(item => item.Provider == "supabase" && item.ProviderAccountId == externalSubject)
+                .Select(item => item.User)
+                .SingleOrDefaultAsync();
+            hasAccount = appUser is not null;
+        }
 
         appUser ??= await db.Users.SingleOrDefaultAsync(item => item.Email == email);
 
@@ -101,10 +106,9 @@ public sealed class JwtCurrentUserContext(IHttpContextAccessor httpContextAccess
             appUser.DisplayName = displayName;
         }
 
-        bool hasAccount = await db.ExternalAuthAccounts.AnyAsync(item =>
-            item.Provider == "supabase" && item.ProviderAccountId == externalSubject);
-
-        if (!hasAccount)
+        // Asked of the database only when the user came back without the link, which may belong to someone else's row.
+        if (!hasAccount && !await db.ExternalAuthAccounts.AnyAsync(item =>
+            item.Provider == "supabase" && item.ProviderAccountId == externalSubject))
         {
             db.ExternalAuthAccounts.Add(new ExternalAuthAccount
             {

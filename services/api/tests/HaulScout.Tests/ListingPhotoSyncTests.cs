@@ -192,8 +192,7 @@ public sealed class ListingPhotoSyncTests
             InventoryItemId = item.Id,
             IsHero = true,
             ContentType = "image/jpeg",
-            OriginalBytes = [7],
-            ThumbnailBytes = [7],
+            Content = new() { OriginalBytes = [7], ThumbnailBytes = [7] },
         });
         harness.Listing(item, [First]);
         await harness.Db.SaveChangesAsync();

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../../src/api';
 import { Button } from '../../src/components/Button';
@@ -9,7 +9,7 @@ import { EmptyState } from '../../src/components/EmptyState';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
 import { LoadingState } from '../../src/components/LoadingState';
 import { MetricCard } from '../../src/components/MetricCard';
-import { Screen } from '../../src/components/Screen';
+import { ListScreen } from '../../src/components/Screen';
 import { SectionHeader } from '../../src/components/SectionHeader';
 import { StatusPill } from '../../src/components/StatusPill';
 import { Text } from '../../src/components/Text';
@@ -23,32 +23,23 @@ import {
   acquisitionUnallocatedCost,
 } from '../../src/domain/acquisition';
 import type { AcquisitionLot } from '../../src/domain/types';
+import { useApiResource } from '../../src/hooks/useApiResource';
 import { formatMoney } from '../../src/utils/money';
 
 export default function PurchasesScreen() {
-  const { colors: c } = useAppTheme();
-  const [lots, setLots] = useState<AcquisitionLot[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  async function load(showRefresh = false) {
-    if (showRefresh) setRefreshing(true);
-    try {
-      setLots(await api.acquisitionLots());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Purchases unavailable.');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }
-
-  useFocusEffect(useCallback(() => { void load(); }, []));
+  const fetchLots = useCallback(() => api.acquisitionLots(), []);
+  const { data, error, isLoading, isRefreshing, refresh, reload } = useApiResource(fetchLots, {
+    cacheKey: 'purchases:lots',
+  });
+  const lots = useMemo(() => data ?? [], [data]);
 
   const sortedLots = useMemo(
-    () => [...lots].sort((a, b) => new Date(b.purchasedAt ?? b.createdAt ?? 0).getTime() - new Date(a.purchasedAt ?? a.createdAt ?? 0).getTime()),
+    () =>
+      [...lots].sort(
+        (a, b) =>
+          new Date(b.purchasedAt ?? b.createdAt ?? 0).getTime() -
+          new Date(a.purchasedAt ?? a.createdAt ?? 0).getTime(),
+      ),
     [lots],
   );
 
@@ -59,8 +50,17 @@ export default function PurchasesScreen() {
     return { landed, allocated, unallocated: landed - allocated, items };
   }, [lots]);
 
-  return (
-    <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
+  const renderItem = useCallback(
+    ({ item }: { item: AcquisitionLot }) => (
+      <View style={styles.listItem}>
+        <PurchaseCard lot={item} />
+      </View>
+    ),
+    [],
+  );
+
+  const listHeader = (
+    <View style={styles.headerBlock}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text variant="title">Purchases</Text>
@@ -71,70 +71,91 @@ export default function PurchasesScreen() {
 
       <Button label="Record a purchase" icon="add-circle-outline" onPress={() => router.push('/purchases/new')} />
 
-      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+      {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
-      {isLoading ? (
-        <LoadingState message="Loading purchases..." />
-      ) : lots.length === 0 ? (
-        <EmptyState
-          icon="receipt-outline"
-          title="No purchases recorded"
-          message="Record what you buy as you buy it. Costs now, items once you have unpacked them."
-          actionLabel="Record a purchase"
-          onAction={() => router.push('/purchases/new')}
-        />
-      ) : (
+      {!isLoading && lots.length > 0 ? (
         <>
           <View style={styles.metricRow}>
             <MetricCard label="Landed" value={formatMoney(summary.landed)} icon="cash-outline" tone="primary" />
             <MetricCard label="Allocated" value={formatMoney(summary.allocated)} icon="cube-outline" tone="success" />
           </View>
           <View style={styles.metricRow}>
-            <MetricCard label="Unallocated" value={formatMoney(summary.unallocated)} icon="alert-circle-outline" tone={summary.unallocated > 0.009 ? 'warning' : 'neutral'} />
+            <MetricCard
+              label="Unallocated"
+              value={formatMoney(summary.unallocated)}
+              icon="alert-circle-outline"
+              tone={summary.unallocated > 0.009 ? 'warning' : 'neutral'}
+            />
             <MetricCard label="Items" value={String(summary.items)} icon="layers-outline" tone="info" />
           </View>
-
           <SectionHeader title="Purchase records" />
-          {sortedLots.map((lot) => (
-            <Pressable
-              key={lot.id}
-              onPress={() => router.push(`/purchases/${lot.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${acquisitionDisplayName(lot)}`}
-              style={({ pressed }) => [pressed && { opacity: 0.85 }]}
-            >
-              <Card>
-                <View style={styles.lotHeader}>
-                  <View style={styles.lotTitle}>
-                    <Text variant="bodyBold" numberOfLines={1}>{acquisitionDisplayName(lot)}</Text>
-                    <Text variant="caption" color={c.textMuted} numberOfLines={1}>
-                      {[lot.supplierName, lot.externalReference, formatDate(lot.purchasedAt)].filter(Boolean).join(' · ') || 'No supplier/reference'}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
-                </View>
-                <View style={styles.lotMeta}>
-                  <StatusPill label={acquisitionMethodLabel(lot.allocationMethod)} tone="neutral" size="sm" />
-                  <StatusPill label={`${acquisitionItemCount(lot)} item${acquisitionItemCount(lot) === 1 ? '' : 's'}`} tone="info" size="sm" />
-                  {Math.abs(acquisitionUnallocatedCost(lot)) > 0.009 ? (
-                    <StatusPill label={`${formatMoney(acquisitionUnallocatedCost(lot))} open`} tone="warning" size="sm" />
-                  ) : (
-                    <StatusPill label="Fully allocated" tone="success" size="sm" />
-                  )}
-                </View>
-                <View style={styles.moneyRow}>
-                  <MoneyColumn label="Landed" value={lot.totalLandedCost ?? 0} />
-                  <MoneyColumn label="Allocated" value={acquisitionAllocatedTotal(lot)} />
-                  <MoneyColumn label="Open" value={acquisitionUnallocatedCost(lot)} />
-                </View>
-              </Card>
-            </Pressable>
-          ))}
         </>
-      )}
-    </Screen>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <ListScreen
+      data={isLoading ? [] : sortedLots}
+      renderItem={renderItem}
+      keyExtractor={(lot) => lot.id}
+      listHeader={listHeader}
+      listEmpty={
+        isLoading ? (
+          <LoadingState message="Loading purchases..." />
+        ) : (
+          <EmptyState
+            icon="receipt-outline"
+            title="No purchases recorded"
+            message="Record what you buy as you buy it. Costs now, items once you have unpacked them."
+            actionLabel="Record a purchase"
+            onAction={() => router.push('/purchases/new')}
+          />
+        )
+      }
+      refreshing={isRefreshing}
+      onRefresh={refresh}
+    />
   );
 }
+
+const PurchaseCard = memo(function PurchaseCard({ lot }: { lot: AcquisitionLot }) {
+  const { colors: c } = useAppTheme();
+  return (
+    <Pressable
+      onPress={() => router.push(`/purchases/${lot.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${acquisitionDisplayName(lot)}`}
+      style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+    >
+      <Card>
+        <View style={styles.lotHeader}>
+          <View style={styles.lotTitle}>
+            <Text variant="bodyBold" numberOfLines={1}>{acquisitionDisplayName(lot)}</Text>
+            <Text variant="caption" color={c.textMuted} numberOfLines={1}>
+              {[lot.supplierName, lot.externalReference, formatDate(lot.purchasedAt)].filter(Boolean).join(' · ') || 'No supplier/reference'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+        </View>
+        <View style={styles.lotMeta}>
+          <StatusPill label={acquisitionMethodLabel(lot.allocationMethod)} tone="neutral" size="sm" />
+          <StatusPill label={`${acquisitionItemCount(lot)} item${acquisitionItemCount(lot) === 1 ? '' : 's'}`} tone="info" size="sm" />
+          {Math.abs(acquisitionUnallocatedCost(lot)) > 0.009 ? (
+            <StatusPill label={`${formatMoney(acquisitionUnallocatedCost(lot))} open`} tone="warning" size="sm" />
+          ) : (
+            <StatusPill label="Fully allocated" tone="success" size="sm" />
+          )}
+        </View>
+        <View style={styles.moneyRow}>
+          <MoneyColumn label="Landed" value={lot.totalLandedCost ?? 0} />
+          <MoneyColumn label="Allocated" value={acquisitionAllocatedTotal(lot)} />
+          <MoneyColumn label="Open" value={acquisitionUnallocatedCost(lot)} />
+        </View>
+      </Card>
+    </Pressable>
+  );
+});
 
 function MoneyColumn({ label, value }: { label: string; value: number }) {
   return (
@@ -151,6 +172,13 @@ function formatDate(value?: string | null): string | null {
 }
 
 const styles = StyleSheet.create({
+  headerBlock: {
+    gap: spacing.md,
+    paddingTop: spacing.lg,
+  },
+  listItem: {
+    paddingTop: spacing.md,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',

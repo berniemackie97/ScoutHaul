@@ -5,6 +5,7 @@ import { BundledSaleCreator } from "./bundled-creator";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Bundled sale" };
 
 export default async function BundledSalePage() {
   const refused = await refusal("/orders/bundled");

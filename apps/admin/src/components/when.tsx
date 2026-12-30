@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 const noop = () => () => {};
 
-/** A timestamp in the operator's own time zone. The server renders in UTC, so this formats in the browser. */
+/** A timestamp in the operator's own time zone. The server renders a UTC fallback of the same width. */
 export function When({
   value,
   time = false,
@@ -19,19 +19,23 @@ export function When({
   const label = useSyncExternalStore(
     noop,
     () => format(value, time),
-    () => null,
+    () => format(value, time, "UTC"),
   );
   if (!value) return <span className={className}>{fallback}</span>;
   return (
-    <time dateTime={value} className={className} suppressHydrationWarning>
-      {label ?? ""}
+    <time dateTime={value} className={`inline-block min-w-[6.5rem] tabular-nums ${className ?? ""}`} suppressHydrationWarning>
+      {label ?? fallback}
     </time>
   );
 }
 
-function format(value: string | null | undefined, time: boolean) {
+function format(value: string | null | undefined, time: boolean, timeZone?: string) {
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(parsed);
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    ...(time ? { timeStyle: "short" as const } : {}),
+    ...(timeZone ? { timeZone } : {}),
+  }).format(parsed);
 }

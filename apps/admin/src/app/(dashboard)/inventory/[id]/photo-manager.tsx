@@ -3,6 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { ImageIcon, Link as LinkIcon, Star, Trash2, Upload } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   deleteInventoryPhoto,
   importInventoryPhotosFromUrls,
@@ -28,6 +30,7 @@ export function PhotoManager({ id, photos }: { id: string; photos: ManagedPhoto[
   const [urlOpen, setUrlOpen] = useState(false);
   const [urls, setUrls] = useState("");
   const [firstIsHero, setFirstIsHero] = useState(true);
+  const { confirm, dialog } = useConfirm();
 
   function importUrls() {
     startTransition(async () => {
@@ -71,8 +74,14 @@ export function PhotoManager({ id, photos }: { id: string; photos: ManagedPhoto[
     });
   }
 
-  function remove(photo: ManagedPhoto) {
-    if (!window.confirm("Delete this photo permanently?")) return;
+  async function remove(photo: ManagedPhoto) {
+    const ok = await confirm({
+      title: "Delete this photo permanently?",
+      description: "The photo is removed from this item. This cannot be undone.",
+      confirmLabel: "Delete photo",
+      destructive: true,
+    });
+    if (!ok) return;
     startTransition(async () => {
       const result = await deleteInventoryPhoto(id, photo.id);
       setMessage(result.message);
@@ -81,6 +90,7 @@ export function PhotoManager({ id, photos }: { id: string; photos: ManagedPhoto[
 
   return (
     <Card>
+      {dialog}
       <CardHeader>
         <CardTitle className="text-lg">Photos</CardTitle>
         <CardDescription>Drag & drop or select multiple images. The first becomes the hero; reorder by setting a new hero.</CardDescription>
@@ -90,8 +100,7 @@ export function PhotoManager({ id, photos }: { id: string; photos: ManagedPhoto[
           <div className="grid grid-cols-2 gap-3">
             {photos.map((photo) => (
               <div key={photo.id} className="group relative overflow-hidden rounded-lg border bg-muted">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.imageUrl} alt="Inventory item" className="aspect-square h-full w-full object-cover" />
+                <ItemPhoto src={photo.imageUrl} alt="Inventory item" width={320} height={320} fill className="aspect-square" />
                 {photo.isHero && (
                   <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-[11px] font-medium text-white">
                     <Star className="h-3 w-3 fill-current" /> Hero

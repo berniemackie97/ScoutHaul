@@ -13,6 +13,7 @@ public sealed class EfInventoryPhotoBackfillStore(HaulScoutDbContext db) : IInve
 {
     public async Task<IReadOnlyList<InventoryPhoto>> ListHeldInDatabaseAsync(int take, CancellationToken cancellationToken) =>
         await HeldInDatabase()
+            .Include(photo => photo.Content)
             .OrderBy(photo => photo.CreatedAt)
             .ThenBy(photo => photo.Id)
             .Take(take)
@@ -23,11 +24,14 @@ public sealed class EfInventoryPhotoBackfillStore(HaulScoutDbContext db) : IInve
 
     public async Task<IReadOnlyList<InventoryPhoto>> ListForMetadataRepairAsync(Guid? afterPhotoId, int take, CancellationToken cancellationToken)
     {
-        IQueryable<InventoryPhoto> photos = afterPhotoId is Guid cursor
-            ? db.InventoryPhotos.FromSqlInterpolated($@"SELECT * FROM ""InventoryPhotos"" WHERE ""Id"" > {cursor}")
-            : db.InventoryPhotos;
+        IQueryable<InventoryPhoto> photos = db.InventoryPhotos.IgnoreQueryFilters();
+        if (afterPhotoId is Guid cursor)
+        {
+            photos = photos.Where(photo => photo.Id > cursor);
+        }
 
-        return await photos.IgnoreQueryFilters()
+        return await photos
+            .Include(photo => photo.Content)
             .OrderBy(photo => photo.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
@@ -38,5 +42,5 @@ public sealed class EfInventoryPhotoBackfillStore(HaulScoutDbContext db) : IInve
     private IQueryable<InventoryPhoto> HeldInDatabase() =>
         db.InventoryPhotos
             .IgnoreQueryFilters()
-            .Where(photo => photo.OriginalObjectKey == null && photo.OriginalBytes != null);
+            .Where(photo => photo.OriginalObjectKey == null && photo.Content!.OriginalBytes != null);
 }

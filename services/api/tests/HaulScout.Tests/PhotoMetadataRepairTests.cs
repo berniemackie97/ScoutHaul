@@ -50,8 +50,7 @@ public sealed class PhotoMetadataRepairTests
         OrganizationId = Guid.NewGuid(),
         InventoryItemId = Guid.NewGuid(),
         ContentType = "image/jpeg",
-        OriginalBytes = original ?? new byte[] { 1, 2, 3 },
-        ThumbnailBytes = [4, 5],
+        Content = new() { OriginalBytes = original ?? new byte[] { 1, 2, 3 }, ThumbnailBytes = [4, 5] },
         OriginalByteSize = 3,
         ThumbnailByteSize = 2,
         Width = 1600,
@@ -75,7 +74,7 @@ public sealed class PhotoMetadataRepairTests
         Assert.Equal(photo.Id, result.NextAfter);
         Assert.Equal(0, store.Saves);
         Assert.Equal(0, processor.Calls);
-        Assert.Equal(new byte[] { 1, 2, 3 }, photo.OriginalBytes);
+        Assert.Equal(new byte[] { 1, 2, 3 }, photo.Content?.OriginalBytes);
     }
 
     [Fact]
@@ -102,8 +101,8 @@ public sealed class PhotoMetadataRepairTests
         Assert.Equal(photo.Id, result.NextAfter);
         Assert.Equal(1, store.Saves);
         Assert.Equal(1, processor.Calls);
-        Assert.Equal(new byte[] { 9, 8, 7 }, photo.OriginalBytes);
-        Assert.Equal(new byte[] { 6, 5 }, photo.ThumbnailBytes);
+        Assert.Equal(new byte[] { 9, 8, 7 }, photo.Content?.OriginalBytes);
+        Assert.Equal(new byte[] { 6, 5 }, photo.Content?.ThumbnailBytes);
         Assert.Equal(12, photo.Width);
         Assert.Equal(8, photo.Height);
     }
@@ -130,7 +129,7 @@ public sealed class PhotoMetadataRepairTests
         InventoryPhoto missing = Photo();
         first.Id = Guid.Parse("11111111-1111-4111-8111-111111111111");
         missing.Id = Guid.Parse("22222222-2222-4222-8222-222222222222");
-        missing.OriginalBytes = null;
+        missing.Content!.OriginalBytes = null;
         Store store = new(first, missing);
         Processor processor = new();
         var repair = NewRepair(store, new DatabaseInventoryPhotoBlobStore(), processor);
@@ -138,8 +137,8 @@ public sealed class PhotoMetadataRepairTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => repair.RepairAsync(null, 2, true, CancellationToken.None));
         Assert.Equal(1, store.Saves);
         Assert.Equal(1, processor.Calls);
-        Assert.Equal(new byte[] { 9, 8, 7 }, first.OriginalBytes);
-        Assert.Null(missing.OriginalBytes);
+        Assert.Equal(new byte[] { 9, 8, 7 }, first.Content?.OriginalBytes);
+        Assert.Null(missing.Content?.OriginalBytes);
     }
 
     [Fact]
@@ -149,8 +148,8 @@ public sealed class PhotoMetadataRepairTests
         string prefix = $"{photo.OrganizationId:N}/{photo.Id:N}";
         string originalKey = $"{prefix}/original.jpg";
         string thumbnailKey = $"{prefix}/thumbnail.jpg";
-        photo.OriginalBytes = null;
-        photo.ThumbnailBytes = null;
+        photo.Content!.OriginalBytes = null;
+        photo.Content!.ThumbnailBytes = null;
         photo.OriginalObjectKey = originalKey;
         photo.ThumbnailObjectKey = thumbnailKey;
         FakePhotoObjects objects = new();

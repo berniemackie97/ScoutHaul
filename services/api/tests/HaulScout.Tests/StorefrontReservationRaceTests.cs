@@ -22,7 +22,7 @@ public class StorefrontReservationRaceTests(PostgresFixture postgres)
             EstimatedSalePrice = 100m,
             Status = InventoryStatus.Listed,
             // Shoppable for real: the synchronizer would demote an imageless item's listing to Draft.
-            Photos = { new InventoryPhoto { OrganizationId = org, ContentType = "image/jpeg", OriginalBytes = [1], ThumbnailBytes = [1] } },
+            Photos = { new InventoryPhoto { OrganizationId = org, ContentType = "image/jpeg", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } },
         };
         db.InventoryItems.Add(item);
         StoreListing listing = new()

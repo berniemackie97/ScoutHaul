@@ -186,12 +186,13 @@ public sealed class BudgetsController(HaulScoutDbContext db, ICurrentUserContext
             }
         }
 
-        List<Expense> expenses = await expenseQuery.ToListAsync(cancellationToken);
+        Dictionary<ExpenseCategory, decimal> spent = await expenseQuery
+            .GroupBy(item => item.Category)
+            .Select(group => new { Category = group.Key, Amount = group.Sum(item => item.Amount) })
+            .ToDictionaryAsync(row => row.Category, row => row.Amount, cancellationToken);
 
-        decimal totalExpenses = expenses.Sum(item => item.Amount);
-        decimal inventoryPurchases = expenses
-            .Where(item => item.Category == ExpenseCategory.InventoryPurchase)
-            .Sum(item => item.Amount);
+        decimal totalExpenses = spent.Values.Sum();
+        decimal inventoryPurchases = spent.GetValueOrDefault(ExpenseCategory.InventoryPurchase);
 
         return new BudgetSummaryDto(
             budget?.Id,

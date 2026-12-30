@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../../src/api';
 import { Card } from '../../src/components/Card';
@@ -8,7 +8,7 @@ import { EmptyState } from '../../src/components/EmptyState';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
 import { LoadingState } from '../../src/components/LoadingState';
 import { MetricCard } from '../../src/components/MetricCard';
-import { Screen } from '../../src/components/Screen';
+import { ListScreen } from '../../src/components/Screen';
 import { SectionHeader } from '../../src/components/SectionHeader';
 import { StatusPill } from '../../src/components/StatusPill';
 import { Text } from '../../src/components/Text';
@@ -27,15 +27,13 @@ export default function CustomersScreen() {
   const [search, setSearch] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
 
-  // The search term is the key. Changing it makes a new fetcher, which is the one thing that
-  // triggers a reload — the previous version both re-ran the focus effect and called load() by
-  // hand, so every search fetched twice.
   const fetchCustomers = useCallback(
     (signal: AbortSignal) => api.customers({ search: submittedSearch }, { signal }),
     [submittedSearch],
   );
-  const { data, error, isLoading, isRefreshing, refresh, reload } = useApiResource(fetchCustomers);
-  // useMemo below keys on this, so it must not be a fresh array on every render.
+  const { data, error, isLoading, isRefreshing, refresh, reload } = useApiResource(fetchCustomers, {
+    cacheKey: `customers:${submittedSearch}`,
+  });
   const customers = useMemo(() => data ?? [], [data]);
 
   const metrics = useMemo(() => {
@@ -45,17 +43,26 @@ export default function CustomersScreen() {
     return { marketing, credit, spend };
   }, [customers]);
 
-  function applySearch() {
+  const applySearch = useCallback(() => {
     setSubmittedSearch(search.trim());
-  }
+  }, [search]);
 
-  function clearSearch() {
+  const clearSearch = useCallback(() => {
     setSearch('');
     setSubmittedSearch('');
-  }
+  }, []);
 
-  return (
-    <Screen refreshing={isRefreshing} onRefresh={refresh}>
+  const renderItem = useCallback(
+    ({ item }: { item: CustomerSummary }) => (
+      <View style={styles.listItem}>
+        <CustomerCard customer={item} />
+      </View>
+    ),
+    [],
+  );
+
+  const listHeader = (
+    <View style={styles.headerBlock}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text variant="title">Customers</Text>
@@ -97,18 +104,33 @@ export default function CustomersScreen() {
       {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
       <SectionHeader title={submittedSearch ? `Matching “${submittedSearch}”` : 'Customer records'} />
-      {isLoading ? (
-        <LoadingState message="Loading customers..." />
-      ) : customers.length === 0 ? (
-        <EmptyState icon="people-outline" title="No customers" message={submittedSearch ? 'No customer matches that search.' : 'Customers appear after orders are recorded or imported.'} />
-      ) : (
-        customers.map((customer) => <CustomerCard key={customer.id} customer={customer} />)
-      )}
-    </Screen>
+    </View>
+  );
+
+  return (
+    <ListScreen
+      data={isLoading ? [] : customers}
+      renderItem={renderItem}
+      keyExtractor={(customer) => customer.id}
+      listHeader={listHeader}
+      listEmpty={
+        isLoading ? (
+          <LoadingState message="Loading customers..." />
+        ) : (
+          <EmptyState
+            icon="people-outline"
+            title="No customers"
+            message={submittedSearch ? 'No customer matches that search.' : 'Customers appear after orders are recorded or imported.'}
+          />
+        )
+      }
+      refreshing={isRefreshing}
+      onRefresh={refresh}
+    />
   );
 }
 
-function CustomerCard({ customer }: { customer: CustomerSummary }) {
+const CustomerCard = memo(function CustomerCard({ customer }: { customer: CustomerSummary }) {
   const c = useColors();
   const name = customer.displayName || customer.email || customer.channels?.[0] || 'Buyer';
 
@@ -145,7 +167,7 @@ function CustomerCard({ customer }: { customer: CustomerSummary }) {
       </Card>
     </Pressable>
   );
-}
+});
 
 function Stat({ label, value }: { label: string; value: string }) {
   const c = useColors();
@@ -158,6 +180,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  headerBlock: { gap: spacing.md, paddingTop: spacing.lg },
+  listItem: { paddingTop: spacing.md },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
   headerText: { flex: 1, gap: spacing.xs },
   metricRow: { flexDirection: 'row', gap: spacing.md },

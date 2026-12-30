@@ -145,7 +145,7 @@ jobs:
       # runnable. Starting at --max-warnings 0: the first run found ten findings and all ten are fixed
       # here, so there is no debt to ratchet down from.
       - name: Lint
-        run: pnpm --filter @overhaul/storefront --filter @overhaul/admin --filter @overhaul/extension lint
+        run: pnpm --filter @overhaul/ui --filter @overhaul/storefront --filter @overhaul/admin --filter @overhaul/extension lint
 
       # These suites existed and passed, and nothing ran them — so nothing was protecting the
       # behaviour they describe. A test that never runs in CI is a comment.

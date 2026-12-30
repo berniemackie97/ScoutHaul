@@ -4,7 +4,7 @@ namespace HaulScout.Application.Inventory;
 
 /// <summary>
 /// Maintenance access to photo rows across organizations: moving database-held images and explicitly repairing
-/// existing originals. Never exposed to an HTTP operator request.
+/// existing originals. Photos come with their content loaded. Never exposed to an HTTP operator request.
 /// </summary>
 public interface IInventoryPhotoBackfillStore
 {

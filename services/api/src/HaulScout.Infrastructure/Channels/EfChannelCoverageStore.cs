@@ -3,6 +3,7 @@ using Npgsql;
 using HaulScout.Application.Channels;
 using HaulScout.Domain;
 using HaulScout.Domain.Entities;
+using HaulScout.Infrastructure.Inventory;
 using HaulScout.Infrastructure.Persistence;
 
 namespace HaulScout.Infrastructure.Channels;
@@ -103,8 +104,11 @@ public sealed class EfChannelCoverageStore(HaulScoutDbContext db) : IChannelCove
             cancellationToken);
 
     public Task<InventoryPhoto?> FindPhotoAsync(Guid organizationId, Guid itemId, Guid photoId, CancellationToken cancellationToken) =>
-        db.InventoryPhotos.AsNoTracking().SingleOrDefaultAsync(
-            photo => photo.OrganizationId == organizationId && photo.InventoryItemId == itemId && photo.Id == photoId, cancellationToken);
+        db.InventoryPhotos
+            .AsNoTracking()
+            .Where(photo => photo.OrganizationId == organizationId && photo.InventoryItemId == itemId && photo.Id == photoId)
+            .SelectImage(fullSize: true)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public void Add(ListingTask task) => db.ListingTasks.Add(task);
 

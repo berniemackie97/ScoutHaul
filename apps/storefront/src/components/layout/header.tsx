@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
@@ -14,13 +14,15 @@ const navigation = [
   { name: "About", href: "/about" },
 ];
 
-export function Header() {
+export function Header({ initialCartCount = 0 }: { initialCartCount?: number }) {
   const pathname = usePathname();
   const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [query, setQuery] = useState("");
-  const [cartCount, setCartCount] = useState(0);
+  const [cartCount, setCartCount] = useState(initialCartCount);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -34,11 +36,15 @@ export function Header() {
     setMenuOpen(false);
   }, [pathname]);
 
-  // While the mobile menu is open, lock body scroll and allow Escape to close it.
+  // While the mobile menu is open, lock body scroll, allow Escape to close it, move focus
+  // into the panel, and return focus to the toggle when it closes.
   useEffect(() => {
     if (!menuOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const firstLink = mobileNavRef.current?.querySelector<HTMLElement>("a, input");
+    firstLink?.focus();
+    const toggle = menuButtonRef.current;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
@@ -46,6 +52,7 @@ export function Header() {
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKey);
+      toggle?.focus();
     };
   }, [menuOpen]);
 
@@ -58,7 +65,7 @@ export function Header() {
       }
 
       try {
-        const response = await fetch(`/api/cart?cartv=${Date.now()}`, {
+        const response = await fetch("/api/cart", {
           cache: "no-store",
           credentials: "same-origin",
           signal: controller.signal,
@@ -81,7 +88,7 @@ export function Header() {
       controller.abort();
       window.removeEventListener("haulscout:cart-changed", onCartChanged);
     };
-  }, [pathname]);
+  }, []);
 
   const onHome = pathname === "/";
   // The bar is transparent over the home hero, but a solid surface everywhere else — and always when the menu is open.
@@ -104,7 +111,7 @@ export function Header() {
         }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 md:h-20 md:gap-8 md:px-6">
-          <Link href="/" className="flex shrink-0 items-baseline gap-1.5">
+          <Link href="/" className="flex shrink-0 items-baseline gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper">
             <span
               className={`font-heading text-base font-semibold tracking-tight transition-colors sm:text-lg ${
                 solid ? "text-ink" : "text-background"
@@ -122,7 +129,8 @@ export function Header() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`text-sm font-medium transition-colors ${
+                aria-current={pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)) ? "page" : undefined}
+                className={`text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-copper ${
                   solid ? "text-slate hover:text-ink" : "text-background/75 hover:text-copper"
                 }`}
               >
@@ -154,7 +162,7 @@ export function Header() {
             <Link
               href="/account"
               aria-label="Account"
-              className={`p-2 transition-colors ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
+              className={`p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
             >
               <UserRound className="h-5 w-5" aria-hidden />
             </Link>
@@ -162,19 +170,23 @@ export function Header() {
               href="/cart"
               prefetch={false}
               aria-label="Cart"
-              className={`relative p-2 transition-colors ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
+              className={`relative p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
             >
               <ShoppingBag className="h-5 w-5" aria-hidden />
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center bg-copper px-1 font-mono text-[10px] font-semibold text-background">
-                {cartCount}
-              </span>
+              {cartCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center bg-copper px-1 font-mono text-[10px] font-semibold text-background">
+                  {cartCount}
+                </span>
+              ) : null}
             </Link>
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
-              className={`p-2 transition-colors lg:hidden ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
+              ref={menuButtonRef}
+              aria-controls="mobile-nav"
+              className={`p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper lg:hidden ${solid ? "text-ink hover:text-copper" : "text-background hover:text-copper"}`}
             >
               {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </button>
@@ -192,7 +204,7 @@ export function Header() {
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 h-full w-full cursor-default bg-ink/30 backdrop-blur-sm"
           />
-          <nav className="relative max-h-full overflow-y-auto border-b border-rule bg-background px-4 pb-8 pt-2 shadow-elev-lg">
+          <nav ref={mobileNavRef} id="mobile-nav" aria-label="Mobile" className="relative max-h-full overflow-y-auto border-b border-rule bg-background px-4 pb-8 pt-2 shadow-elev-lg">
             <form
               onSubmit={onSearch}
               className="mb-2 flex items-center gap-2 border border-rule px-3 py-3 focus-within:border-copper"
@@ -203,7 +215,7 @@ export function Header() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search the floor…"
                 aria-label="Search products"
-                className="w-full bg-transparent text-base text-ink outline-none placeholder:text-slate/60"
+                className="w-full bg-transparent text-base text-ink outline-none placeholder:text-slate/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
               />
             </form>
             <ul className="divide-y divide-rule">
@@ -211,7 +223,8 @@ export function Header() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`flex items-center justify-between py-4 font-heading text-xl transition-colors ${
+                    aria-current={pathname === item.href ? "page" : undefined}
+                    className={`flex items-center justify-between py-4 font-heading text-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper ${
                       pathname === item.href ? "text-copper" : "text-ink hover:text-copper"
                     }`}
                   >
@@ -220,7 +233,7 @@ export function Header() {
                 </li>
               ))}
               <li>
-                <Link href="/account" className="flex items-center gap-3 py-4 font-heading text-xl text-ink hover:text-copper">
+                <Link href="/account" className="flex items-center gap-3 py-4 font-heading text-xl text-ink hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
                   <UserRound className="h-5 w-5 text-copper" aria-hidden /> Account
                 </Link>
               </li>

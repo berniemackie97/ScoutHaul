@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Box, Layers, Package } from "lucide-react";
 import type { components } from "@overhaul/api-client";
-import type { InventoryItem } from "@/features/inventory/inventory-operations";
 import { ItemCreator } from "../new/item-creator";
 import { PurchaseLotCreator } from "../../purchases/purchase-lot-creator";
 import { BundleCreator } from "../bundles/new/bundle-creator";
@@ -19,11 +18,9 @@ const MODES: { id: Mode; label: string; hint: string; icon: typeof Box }[] = [
 
 export function AddInventory({
   referenceData,
-  bundleCandidates,
   initialMode = "single",
 }: {
   referenceData: ReferenceData;
-  bundleCandidates: InventoryItem[];
   initialMode?: Mode;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -54,7 +51,7 @@ export function AddInventory({
 
       {mode === "single" && <ItemCreator referenceData={referenceData} />}
       {mode === "lot" && <PurchaseLotCreator />}
-      {mode === "bundle" && <BundleCreator candidates={bundleCandidates} />}
+      {mode === "bundle" && <BundleCreator />}
     </div>
   );
 }

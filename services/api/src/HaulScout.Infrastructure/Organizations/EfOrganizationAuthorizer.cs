@@ -9,6 +9,10 @@ namespace HaulScout.Infrastructure.Organizations;
 
 public sealed class EfOrganizationAuthorizer(HaulScoutDbContext db, ICurrentUserContext currentUser) : IOrganizationAuthorizer
 {
+    // One request asks about the same membership many times. A miss is not kept: joining an organization mid-request
+    // has to be seen.
+    private readonly Dictionary<(Guid Organization, Guid User), OrganizationMember> memberships = [];
+
     public async Task RequirePermission(Guid organizationId, string permission, CancellationToken cancellationToken)
     {
         OrganizationMember membership = await LoadMembership(organizationId, cancellationToken);
@@ -54,12 +58,24 @@ public sealed class EfOrganizationAuthorizer(HaulScoutDbContext db, ICurrentUser
     private async Task<OrganizationMember?> FindMembership(Guid organizationId, CancellationToken cancellationToken)
     {
         await currentUser.ResolveAsync();
-        return await db.OrganizationMembers
+        (Guid, Guid) key = (organizationId, currentUser.UserId);
+        if (memberships.TryGetValue(key, out OrganizationMember? known))
+        {
+            return known;
+        }
+
+        OrganizationMember? membership = await db.OrganizationMembers
             .Include(item => item.RoleDefinition)
                 .ThenInclude(role => role!.Permissions)
             .SingleOrDefaultAsync(
                 item => item.OrganizationId == organizationId && item.UserId == currentUser.UserId,
                 cancellationToken);
+        if (membership is not null)
+        {
+            memberships[key] = membership;
+        }
+
+        return membership;
     }
 
     private static bool HasPermission(OrganizationMember membership, string permission)

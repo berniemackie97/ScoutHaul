@@ -11,7 +11,7 @@
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
     "type-check": "turbo run type-check",
-    "db:generate": "turbo run db:generate --filter=@overhaul/database",
+    "api:gen": "./scripts/gen-api-client.sh",
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,json,css,md} packages/**/*.{ts,tsx,js,jsx,json,css,md}\""
   },
   "devDependencies": {
@@ -26,10 +26,7 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild",
-      "sharp",
-      "prisma",
-      "@prisma/client",
-      "@prisma/engines"
+      "sharp"
     ]
   }
 }

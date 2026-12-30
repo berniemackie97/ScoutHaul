@@ -15,18 +15,19 @@ public sealed class DatabaseInventoryPhotoBlobStore : IInventoryPhotoBlobStore
 {
     public Task StoreAsync(InventoryPhoto photo, ProcessedPhoto processed, CancellationToken cancellationToken)
     {
-        photo.OriginalBytes = processed.OriginalBytes;
-        photo.ThumbnailBytes = processed.ThumbnailBytes;
+        photo.Content ??= new InventoryPhotoContent();
+        photo.Content.OriginalBytes = processed.OriginalBytes;
+        photo.Content.ThumbnailBytes = processed.ThumbnailBytes;
         photo.OriginalObjectKey = null;
         photo.ThumbnailObjectKey = null;
         return Task.CompletedTask;
     }
 
     public Task<PhotoBytes?> ReadOriginalAsync(InventoryPhoto photo, CancellationToken cancellationToken) =>
-        Task.FromResult(Read(photo.OriginalBytes, photo.ContentType));
+        Task.FromResult(Read(photo.Content?.OriginalBytes, photo.ContentType));
 
     public Task<PhotoBytes?> ReadThumbnailAsync(InventoryPhoto photo, CancellationToken cancellationToken) =>
-        Task.FromResult(Read(photo.ThumbnailBytes, InventoryPhotoFormats.ThumbnailContentType));
+        Task.FromResult(Read(photo.Content?.ThumbnailBytes, InventoryPhotoFormats.ThumbnailContentType));
 
     public Task ForgetAsync(InventoryPhoto photo, CancellationToken cancellationToken) => Task.CompletedTask;
 

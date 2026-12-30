@@ -1,25 +1,8 @@
 import type { components } from "@overhaul/api-client";
 
-export type InventoryStatus = components["schemas"]["InventoryStatus"] | "Bundled";
-export type InventoryBundleComponent = {
-  id?: string;
-  bundleInventoryItemId?: string;
-  componentInventoryItemId?: string;
-  componentTitle?: string | null;
-  componentStatus?: InventoryStatus;
-  quantity?: number;
-  costSnapshot?: number;
-  notes?: string | null;
-};
-export type InventoryItem = Omit<components["schemas"]["InventoryItemDto"], "status"> & {
-  status?: InventoryStatus;
-  isBundle?: boolean;
-  bundleComponentCount?: number;
-  bundleComponents?: InventoryBundleComponent[] | null;
-  acquisitionLotId?: string | null;
-  acquisitionLotName?: string | null;
-  acquisitionAllocatedCost?: number | null;
-};
+export type InventoryStatus = components["schemas"]["InventoryStatus"];
+export type InventoryBundleComponent = components["schemas"]["InventoryBundleComponentDto"];
+export type InventoryItem = components["schemas"]["InventoryItemDto"];
 
 export const INVENTORY_STATUSES: InventoryStatus[] = [
   "Draft",

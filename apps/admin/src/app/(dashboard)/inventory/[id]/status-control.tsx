@@ -18,6 +18,7 @@ import { ReadinessChecklist } from "@/features/inventory/readiness-checklist";
 import type { ItemProfile } from "@/features/inventory/item-profiles";
 import { changeInventoryStatus } from "./actions";
 import { NativeSelect } from "@/components/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
 
 type Sale = components["schemas"]["SaleDto"];
 
@@ -31,12 +32,19 @@ export function StatusControl({ item, sale, profile }: { item: InventoryItem; sa
   const readinessFacts = factsFromInventoryItem(item, profile);
   const blockers = readinessBlockers(nextStatus, readinessFacts);
   const blockedReadyToList = nextStatus === "ReadyToList" && blockers.length > 0;
+  const { confirm, dialog } = useConfirm();
 
-  function submit() {
+  async function submit() {
     if (nextStatus === status) return;
 
     if (TERMINAL_STATUSES.includes(nextStatus)) {
-      if (!window.confirm(`Move this item to ${nextStatus}? This removes it from active inventory.`)) return;
+      const ok = await confirm({
+        title: `Move this item to ${nextStatus}?`,
+        description: "This removes it from active inventory.",
+        confirmLabel: "Update stage",
+        destructive: true,
+      });
+      if (!ok) return;
     }
 
     startTransition(async () => {
@@ -47,6 +55,7 @@ export function StatusControl({ item, sale, profile }: { item: InventoryItem; sa
 
   return (
     <Card>
+      {dialog}
       <CardHeader>
         <CardTitle className="text-lg">Lifecycle stage</CardTitle>
         <CardDescription>

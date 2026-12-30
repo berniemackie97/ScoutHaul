@@ -8,6 +8,7 @@ import { refusal } from "@/lib/page-access";
 import { cents, countdown, day, frequencyLabel, percent, severityTone, statusLabel, statusVariant } from "@/features/tax/tax-format";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Sales tax" };
 
 type Period = components["schemas"]["SalesTaxPeriodSummaryDto"];
 type Notice = components["schemas"]["SalesTaxNoticeDto"];
@@ -22,7 +23,7 @@ export default async function SalesTaxPage() {
   if (!overview) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow="Compliance" title="Sales tax" />
+        <PageHeader eyebrow="Intelligence" title="Sales tax" />
         <div className="border-destructive-border bg-destructive-surface text-destructive rounded-xl border p-6 text-sm">
           The tax overview could not be loaded. Try again in a moment.
         </div>
@@ -37,7 +38,7 @@ export default async function SalesTaxPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Compliance"
+        eyebrow="Intelligence"
         title="Sales tax — Florida"
         description="Every DR-15 return owed since registration, what goes on each line, and what was filed. Marketplace sales are left off the return because the marketplace already remits the tax."
         action={

@@ -45,7 +45,7 @@ export default function TripDetailScreen() {
   const [canBeSkipped, setCanBeSkipped] = useState(true);
   const [notes, setNotes] = useState('');
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!id) return;
     try {
       setRoute(await api.route(id));
@@ -55,9 +55,9 @@ export default function TripDetailScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [id]);
 
-  useFocusEffect(useCallback(() => { void load(); }, [id]));
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   async function createStop() {
     if (!id || !route) return;

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HaulScout.Application.Common;
 using HaulScout.Application.Contracts;
+using HaulScout.Application.Sales;
 using HaulScout.Application.Security;
 using HaulScout.Domain;
 using HaulScout.Domain.Entities;
@@ -143,7 +144,7 @@ public sealed class InventoryUpsertWorkflowService(
                 continue;
             }
 
-            string before = SnapshotSale(sale);
+            string before = SaleFinancialState.Snapshot(sale);
             sale.CostOfGoods = newCost;
             sale.RecomputeNet();
 
@@ -155,37 +156,12 @@ public sealed class InventoryUpsertWorkflowService(
                     CorrectedByUserId = currentUser.UserId,
                     Reason = "Acquisition cost corrected on the item.",
                     BeforeJson = before,
-                    AfterJson = SnapshotSale(sale),
+                    AfterJson = SaleFinancialState.Snapshot(sale),
                     Version = await inventory.NextSaleCorrectionVersionAsync(currentUser.OrganizationId, sale.Id, cancellationToken),
                 },
                 cancellationToken);
         }
     }
-
-    /// <summary>
-    /// NOTE: this is one of six identical copies of the sale snapshot in the codebase — the same duplication class as
-    /// the net-profit bug, where five callers had independently forgotten refunds. It is reproduced verbatim here so
-    /// this move changes no behaviour; it is deduplicated when the sales module moves and SaleFinancialStateService
-    /// becomes the single owner.
-    /// </summary>
-    private static string SnapshotSale(Sale sale) => JsonSerializer.Serialize(new
-    {
-        sale.Platform,
-        sale.SoldPrice,
-        sale.ShippingCharged,
-        sale.CostOfGoods,
-        sale.PlatformFees,
-        sale.PaymentFees,
-        sale.ShippingCost,
-        sale.SuppliesCost,
-        sale.OtherCosts,
-        sale.SalesTaxCollected,
-        sale.TaxRemittedByPlatform,
-        sale.NetProfit,
-        sale.SoldAt,
-        Status = sale.Status.ToString(),
-        sale.Notes,
-    });
 
     /// <summary>
     /// Keeps the purchase expense and the budget in step with the item's price. The expense mirrors the item, so it is

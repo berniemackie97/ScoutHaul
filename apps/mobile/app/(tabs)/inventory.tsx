@@ -1,19 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../../src/api';
+import type { InventoryBrowseParams } from '../../src/api/inventory';
 import { Button } from '../../src/components/Button';
 import { EmptyState } from '../../src/components/EmptyState';
 import { ErrorBanner } from '../../src/components/ErrorBanner';
 import { FilterChips } from '../../src/components/FilterChips';
 import { PhotoThumbnail } from '../../src/components/PhotoThumbnail';
+import { SearchBar } from '../../src/components/SearchBar';
 import { SkeletonList } from '../../src/components/Skeleton';
 import { StatusPill } from '../../src/components/StatusPill';
 import { Text } from '../../src/components/Text';
-import { TextField } from '../../src/components/TextField';
 import { radius, spacing } from '../../src/components/theme';
 import { useAppTheme } from '../../src/context/ThemeContext';
 import type { InventoryItem, InventoryStatus } from '../../src/domain/types';
@@ -23,12 +24,18 @@ import {
   inventorySummaryBadges,
   isOrderManagedInventory,
 } from '../../src/domain/inventoryOperations';
+import { invalidateResourceCache } from '../../src/hooks/useApiResource';
 import { formatMoney } from '../../src/utils/money';
 import { getHeroPhoto } from '../../src/utils/photos';
 import { resolvePhotoUrl } from '../../src/utils/photoUrl';
 import { inventoryStatusTone } from '../../src/utils/statusTone';
 
 type StatusFilter = 'All' | 'Active' | 'NeedsWork' | 'Listed' | 'Sold';
+
+const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 250;
+const STALE_TIME_MS = 30_000;
+const MAX_HERO_CACHE = 200;
 
 const filterOptions: { value: StatusFilter; label: string }[] = [
   { value: 'All', label: 'All' },
@@ -38,10 +45,27 @@ const filterOptions: { value: StatusFilter; label: string }[] = [
   { value: 'Sold', label: 'Sold' },
 ];
 
-const needsWorkStatuses: InventoryStatus[] = [
-  'NeedsCleaning', 'NeedsTesting', 'NeedsPhotos', 'ReadyToList', 'Researching',
-];
-
+function filterToBrowseParams(filter: StatusFilter, search: string, page: number): InventoryBrowseParams {
+  const base: InventoryBrowseParams = {
+    page,
+    pageSize: PAGE_SIZE,
+    desc: true,
+    search: search.trim() || undefined,
+  };
+  switch (filter) {
+    case 'Active':
+      return { ...base, lifecycle: 'Active' };
+    case 'NeedsWork':
+      return { ...base, needsBenchWork: true };
+    case 'Listed':
+      return { ...base, status: 'Listed' };
+    case 'Sold':
+      return { ...base, lifecycle: 'Sold' };
+    case 'All':
+    default:
+      return base;
+  }
+}
 
 function formatStatus(status: InventoryStatus): string {
   const map: Partial<Record<InventoryStatus, string>> = {
@@ -53,27 +77,33 @@ function formatStatus(status: InventoryStatus): string {
   return map[status] ?? status;
 }
 
-// Shared cache for local hero photo URIs — survives across renders, prevents DB thrash
+// Bounded cache for local hero photo URIs — prevents DB thrash while avoiding unbounded growth.
 const heroUriCache = new Map<string, string | null>();
 
+function setHeroUriCache(id: string, uri: string | null) {
+  if (heroUriCache.has(id)) {
+    heroUriCache.delete(id);
+  } else if (heroUriCache.size >= MAX_HERO_CACHE) {
+    const oldest = heroUriCache.keys().next().value;
+    if (oldest !== undefined) heroUriCache.delete(oldest);
+  }
+  heroUriCache.set(id, uri);
+}
+
 function useHeroUri(item: InventoryItem) {
-  // Fast path: resolve from API data synchronously (no DB call needed)
   const typedHero = item.photos?.find((photo) => photo.isHero) ?? item.photos?.[0];
   const remoteHero = resolvePhotoUrl(
     item.heroPhotoThumbnailUrl ?? typedHero?.thumbnailUrl ?? item.photoUrls?.[0],
   );
-  // The cache is the source of truth, read fresh on every render — rows are recycled onto new
-  // items as the list scrolls, so holding the resolved URI in state showed the previous item's
-  // photo until an effect caught up. State here only records that the cache has been filled.
   const [, onCacheFilled] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
-    if (remoteHero) return; // remote available, skip local lookup
-    if (heroUriCache.has(item.id)) return; // already resolved; render reads it straight from the cache
+    if (remoteHero) return;
+    if (heroUriCache.has(item.id)) return;
 
     let isActive = true;
     void getHeroPhoto(item.id).then((uri) => {
-      heroUriCache.set(item.id, uri);
+      setHeroUriCache(item.id, uri);
       if (isActive) onCacheFilled();
     });
 
@@ -85,7 +115,7 @@ function useHeroUri(item: InventoryItem) {
   return remoteHero ?? heroUriCache.get(item.id) ?? null;
 }
 
-function ItemCard({
+const ItemCard = memo(function ItemCard({
   item,
   onPress,
   onAnalyze,
@@ -93,10 +123,10 @@ function ItemCard({
   onArchive,
 }: {
   item: InventoryItem;
-  onPress: () => void;
-  onAnalyze: () => void;
-  onCreateListing: () => void;
-  onArchive: () => void;
+  onPress: (item: InventoryItem) => void;
+  onAnalyze: (item: InventoryItem) => void;
+  onCreateListing: (item: InventoryItem) => void;
+  onArchive: (item: InventoryItem) => void;
 }) {
   const { colors: c, shadows: s } = useAppTheme();
   const heroUri = useHeroUri(item);
@@ -104,10 +134,16 @@ function ItemCard({
   const costBasis = inventoryCostBasis(item);
   const lockedForArchive = archiveInventoryPolicy(item).allowed === false;
   const orderManaged = isOrderManagedInventory(item);
+
+  const handlePress = useCallback(() => onPress(item), [item, onPress]);
+  const handleAnalyze = useCallback(() => onAnalyze(item), [item, onAnalyze]);
+  const handleList = useCallback(() => onCreateListing(item), [item, onCreateListing]);
+  const handleArchive = useCallback(() => onArchive(item), [item, onArchive]);
+
   return (
     <View style={[styles.itemCard, { backgroundColor: c.surface, borderColor: c.borderLight, ...s.sm }]}>
       <Pressable
-        onPress={onPress}
+        onPress={handlePress}
         accessibilityRole="button"
         accessibilityLabel={`${item.title}, ${formatStatus(item.status)}`}
         style={({ pressed }) => [pressed && { opacity: 0.85 }]}
@@ -126,7 +162,7 @@ function ItemCard({
               />
             </View>
             <View style={styles.itemMeta}>
-              <Text variant="caption">
+              <Text variant="caption" numberOfLines={1}>
                 {[item.condition ?? 'Condition unknown', item.category, item.brand].filter(Boolean).join(' · ')}
               </Text>
               <Text variant="caption">
@@ -145,85 +181,159 @@ function ItemCard({
         </View>
       </Pressable>
       <View style={[styles.itemActions, { borderTopColor: c.borderLight }]}>
-        <InlineAction icon="calculator-outline" label="Analyze" color={c.primary} onPress={onAnalyze} />
+        <InlineAction icon="calculator-outline" label="Analyze" color={c.primary} onPress={handleAnalyze} />
         <InlineAction
           icon={orderManaged ? 'receipt-outline' : 'pricetag-outline'}
           label={orderManaged ? 'Orders' : 'List'}
           color={orderManaged ? c.primary : c.info}
-          onPress={onCreateListing}
+          onPress={handleList}
         />
         <InlineAction
           icon={lockedForArchive ? 'lock-closed-outline' : 'archive-outline'}
           label={lockedForArchive ? 'Locked' : 'Archive'}
           color={lockedForArchive ? c.textMuted : c.danger}
-          onPress={onArchive}
+          onPress={handleArchive}
         />
       </View>
     </View>
   );
-}
+});
 
 export default function InventoryListScreen() {
   const { colors: c } = useAppTheme();
   const [items, setItems] = useState<InventoryItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>('All');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  async function load(showRefresh = false) {
-    if (showRefresh) setRefreshing(true);
-    try {
-      setItems(await api.inventory());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Inventory unavailable.');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }
+  const inFlightRef = useRef<AbortController | null>(null);
+  const latestRequestRef = useRef(0);
+  const lastFetchedAtRef = useRef(0);
 
-  useFocusEffect(useCallback(() => { void load(); }, []));
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  async function archiveItem(id: string) {
+  useEffect(() => () => inFlightRef.current?.abort(), []);
+
+  const fetchPage = useCallback(
+    async (targetPage: number, mode: 'initial' | 'refresh' | 'more') => {
+      if (mode !== 'more') {
+        inFlightRef.current?.abort();
+      }
+      const controller = new AbortController();
+      if (mode !== 'more') inFlightRef.current = controller;
+      const requestId = ++latestRequestRef.current;
+
+      if (mode === 'refresh') {
+        heroUriCache.clear();
+        setRefreshing(true);
+      } else if (mode === 'more') {
+        setLoadingMore(true);
+      } else {
+        setIsLoading(true);
+      }
+
+      try {
+        const result = await api.browseInventory(
+          filterToBrowseParams(filter, debouncedSearch, targetPage),
+          { signal: controller.signal },
+        );
+        if (requestId !== latestRequestRef.current) return;
+        setItems((current) => (mode === 'more' ? [...current, ...result.items] : result.items));
+        setTotal(result.total);
+        setPage(result.page);
+        setPageCount(result.pageCount);
+        setError(null);
+        lastFetchedAtRef.current = Date.now();
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        if (requestId !== latestRequestRef.current) return;
+        setError(e instanceof Error ? e.message : 'Inventory unavailable.');
+      } finally {
+        if (requestId === latestRequestRef.current) {
+          setIsLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [filter, debouncedSearch],
+  );
+
+  // Refetch whenever filter or debounced search changes.
+  useEffect(() => {
+    void fetchPage(1, items.length > 0 ? 'refresh' : 'initial');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchPage]);
+
+  // On tab focus, skip hammering the network if we just fetched within STALE_TIME_MS.
+  useFocusEffect(
+    useCallback(() => {
+      if (lastFetchedAtRef.current > 0 && Date.now() - lastFetchedAtRef.current < STALE_TIME_MS) {
+        return;
+      }
+      if (lastFetchedAtRef.current > 0) {
+        void fetchPage(1, 'refresh');
+      }
+    }, [fetchPage]),
+  );
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMore || isLoading || refreshing || page >= pageCount) return;
+    void fetchPage(page + 1, 'more');
+  }, [loadingMore, isLoading, refreshing, page, pageCount, fetchPage]);
+
+  const archiveItem = useCallback(async (id: string) => {
     try {
       await api.deleteInventory(id);
       setItems((current) => current.filter((item) => item.id !== id));
+      setTotal((current) => Math.max(0, current - 1));
+      invalidateResourceCache('scout:');
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to archive item.');
     }
-  }
+  }, []);
 
-  function confirmArchiveItem(item: InventoryItem) {
-    const archivePolicy = archiveInventoryPolicy(item);
-    if (!archivePolicy.allowed) {
+  const confirmArchiveItem = useCallback(
+    (item: InventoryItem) => {
+      const archivePolicy = archiveInventoryPolicy(item);
+      if (!archivePolicy.allowed) {
+        Alert.alert(
+          'Archive locked',
+          archivePolicy.reason,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            archivePolicy.recovery === 'orders'
+              ? { text: 'Open Orders', onPress: () => router.push('/(tabs)/orders') }
+              : { text: 'Edit Item', onPress: () => router.push({ pathname: '/inventory/edit', params: { id: item.id } }) },
+          ],
+        );
+        return;
+      }
+
       Alert.alert(
-        'Archive locked',
-        archivePolicy.reason,
+        'Archive item?',
+        item.title,
         [
           { text: 'Cancel', style: 'cancel' },
-          archivePolicy.recovery === 'orders'
-            ? { text: 'Open Orders', onPress: () => router.push('/(tabs)/orders') }
-            : { text: 'Edit Item', onPress: () => router.push({ pathname: '/inventory/edit', params: { id: item.id } }) },
+          { text: 'Archive', style: 'destructive', onPress: () => void archiveItem(item.id) },
         ],
       );
-      return;
-    }
+    },
+    [archiveItem],
+  );
 
-    Alert.alert(
-      'Archive item?',
-      item.title,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Archive', style: 'destructive', onPress: () => void archiveItem(item.id) },
-      ],
-    );
-  }
-
-  async function createDraftListing(item: InventoryItem) {
+  const createDraftListing = useCallback(async (item: InventoryItem) => {
     if (isOrderManagedInventory(item)) {
       router.push('/(tabs)/orders');
       return;
@@ -247,108 +357,103 @@ export default function InventoryListScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to create listing draft.');
     }
-  }
+  }, []);
 
-  const filtered = useMemo(() => {
-    let result = items;
-    if (filter === 'Active') {
-      result = result.filter((i) => !['Sold', 'Delivered', 'Shipped', 'Donated', 'Disposed', 'Returned', 'Listed'].includes(i.status));
-    } else if (filter === 'NeedsWork') {
-      result = result.filter((i) => needsWorkStatuses.includes(i.status));
-    } else if (filter === 'Listed') {
-      result = result.filter((i) => i.status === 'Listed');
-    } else if (filter === 'Sold') {
-      result = result.filter((i) => ['Sold', 'Delivered', 'Shipped', 'Packed'].includes(i.status));
-    }
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter((i) =>
-        i.title.toLowerCase().includes(q) ||
-        i.barcode?.toLowerCase().includes(q) ||
-        i.condition?.toLowerCase().includes(q) ||
-        i.brand?.toLowerCase().includes(q) ||
-        i.model?.toLowerCase().includes(q) ||
-        i.category?.toLowerCase().includes(q) ||
-        i.storageLocation?.toLowerCase().includes(q) ||
-        i.acquisitionLotName?.toLowerCase().includes(q),
-      );
-    }
-    return result;
-  }, [items, filter, search]);
+  const handleOpenItem = useCallback((item: InventoryItem) => {
+    router.push(`/inventory/${item.id}`);
+  }, []);
 
-  function renderItem({ item }: { item: InventoryItem }) {
-    return (
+  const handleAnalyzeItem = useCallback((item: InventoryItem) => {
+    router.push({ pathname: '/deal-analyzer', params: { inventoryItemId: item.id } });
+  }, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: InventoryItem }) => (
       <View style={styles.listItem}>
         <ItemCard
           item={item}
-          onPress={() => router.push(`/inventory/${item.id}`)}
-          onAnalyze={() => router.push({ pathname: '/deal-analyzer', params: { inventoryItemId: item.id } })}
-          onCreateListing={() => void createDraftListing(item)}
-          onArchive={() => confirmArchiveItem(item)}
+          onPress={handleOpenItem}
+          onAnalyze={handleAnalyzeItem}
+          onCreateListing={createDraftListing}
+          onArchive={confirmArchiveItem}
         />
       </View>
-    );
-  }
+    ),
+    [handleOpenItem, handleAnalyzeItem, createDraftListing, confirmArchiveItem],
+  );
 
-  const listHeader = useMemo(() => (
-    <View style={styles.listHeader}>
-      <View style={styles.header}>
-        <Text variant="title">Inventory</Text>
-        <Button
-          label="Add"
-          icon="add-outline"
-          size="sm"
-          onPress={() => router.push('/inventory/edit')}
-        />
-      </View>
-
-      <TextField
-        label=""
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search by name, barcode, condition..."
-      />
-
-      <FilterChips options={filterOptions} selected={filter} onSelect={setFilter} />
-
-      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
-
-      {isLoading ? (
-        <SkeletonList count={4} />
-      ) : filtered.length === 0 ? (
-        items.length === 0 ? (
-          <EmptyState
-            icon="cube-outline"
-            title="No inventory yet"
-            message="Start by scouting an item or adding one manually."
-            actionLabel="Add Item"
-            onAction={() => router.push('/inventory/edit')}
-          />
-        ) : (
-          <EmptyState
-            icon="filter-outline"
-            title="No matches"
-            message="Try adjusting your search or filter."
-          />
-        )
-      ) : (
-        <Text variant="caption">{filtered.length} item{filtered.length !== 1 ? 's' : ''}</Text>
-      )}
-    </View>
-  ), [search, filter, error, isLoading, filtered.length, items.length]);
+  const hasFilters = filter !== 'All' || debouncedSearch.trim().length > 0;
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: c.background }]} edges={['top', 'left', 'right']}>
+      {/* Fixed search & filter header stays mounted so typing never blurs the input. */}
+      <View style={styles.fixedHeader}>
+        <View style={styles.header}>
+          <Text variant="title">Inventory</Text>
+          <Button
+            label="Add"
+            icon="add-outline"
+            size="sm"
+            onPress={() => router.push('/inventory/edit')}
+          />
+        </View>
+
+        <SearchBar
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search name, barcode, brand, bin..."
+        />
+
+        <FilterChips options={filterOptions} selected={filter} onSelect={setFilter} />
+
+        {error ? <ErrorBanner message={error} onRetry={() => void fetchPage(1, 'initial')} /> : null}
+      </View>
+
       <FlashList
-        data={isLoading || filtered.length === 0 ? [] : filtered}
+        data={isLoading ? [] : items}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={listHeader}
         contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.4}
+        ListHeaderComponent={
+          !isLoading && items.length > 0 ? (
+            <Text variant="caption" style={styles.countLabel}>
+              {total} item{total !== 1 ? 's' : ''}
+            </Text>
+          ) : null
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <SkeletonList count={4} />
+          ) : error ? null : hasFilters ? (
+            <EmptyState
+              icon="filter-outline"
+              title="No matches"
+              message="Try adjusting your search or filter."
+            />
+          ) : (
+            <EmptyState
+              icon="cube-outline"
+              title="No inventory yet"
+              message="Start by scouting an item or adding one manually."
+              actionLabel="Add Item"
+              onAction={() => router.push('/inventory/edit')}
+            />
+          )
+        }
+        ListFooterComponent={
+          loadingMore ? (
+            <View style={styles.footerLoader}>
+              <ActivityIndicator size="small" color={c.primary} />
+            </View>
+          ) : null
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void load(true)}
+            onRefresh={() => void fetchPage(1, 'refresh')}
             tintColor={c.primary}
             colors={[c.primary]}
           />
@@ -362,16 +467,25 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  fixedHeader: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+    gap: spacing.md,
+  },
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  listHeader: {
-    gap: spacing.md,
-    paddingTop: spacing.lg,
+  countLabel: {
+    paddingTop: spacing.xs,
   },
   listItem: {
     paddingTop: spacing.md,
+  },
+  footerLoader: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
   },
   header: {
     flexDirection: 'row',

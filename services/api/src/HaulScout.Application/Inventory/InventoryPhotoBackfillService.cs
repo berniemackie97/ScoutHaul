@@ -27,7 +27,7 @@ public sealed class InventoryPhotoBackfillService(IInventoryPhotoBackfillStore s
 
         foreach (InventoryPhoto photo in held)
         {
-            if (photo.OriginalBytes is not { Length: > 0 } original || photo.ThumbnailBytes is not { Length: > 0 } thumbnail)
+            if (photo.Content is not { OriginalBytes: { Length: > 0 } original, ThumbnailBytes: { Length: > 0 } thumbnail })
             {
                 // Nothing to move. Rows like this are not expected, and skipping beats writing an empty object.
                 continue;

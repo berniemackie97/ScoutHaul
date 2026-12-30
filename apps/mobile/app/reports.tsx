@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DimensionValue } from 'react-native';
@@ -17,7 +17,8 @@ import { Text } from '../src/components/Text';
 import { radius, spacing } from '../src/components/theme';
 import { useColors } from '../src/context/ThemeContext';
 import { maxSeriesAmount, reportGrossMargin, reportRange, topDimensions, type ReportRangeKey } from '../src/domain/reports';
-import type { BusinessReport, ReportDimension, ReportSeriesPoint } from '../src/domain/types';
+import type { ReportDimension, ReportSeriesPoint } from '../src/domain/types';
+import { useApiResource } from '../src/hooks/useApiResource';
 import { formatMoney } from '../src/utils/money';
 
 const rangeOptions: { value: ReportRangeKey; label: string }[] = [
@@ -29,36 +30,30 @@ const rangeOptions: { value: ReportRangeKey; label: string }[] = [
 export default function ReportsScreen() {
   const c = useColors();
   const [range, setRange] = useState<ReportRangeKey>('90d');
-  const [report, setReport] = useState<BusinessReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   const selectedRange = useMemo(() => reportRange(range), [range]);
 
-  const load = useCallback(async (showRefresh = false) => {
-    if (showRefresh) setRefreshing(true);
-    try {
-      setReport(await api.reportOverview({ from: selectedRange.from, to: selectedRange.to }));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Reports unavailable.');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }, [selectedRange.from, selectedRange.to]);
+  const fetchReport = useCallback(
+    () => api.reportOverview({ from: selectedRange.from, to: selectedRange.to }),
+    [selectedRange.from, selectedRange.to],
+  );
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const {
+    data: reportData,
+    error,
+    isLoading,
+    isRefreshing: refreshing,
+    refresh,
+    reload,
+  } = useApiResource(fetchReport, { cacheKey: `reports:${range}` });
 
-  const reportData = report;
   const margin = reportData ? reportGrossMargin(reportData) : null;
   const platforms = topDimensions(reportData?.platforms, 5);
   const expenses = topDimensions(reportData?.expenseCategories, 5);
   const categories = topDimensions(reportData?.inventoryCategories, 5);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
+    <Screen refreshing={refreshing} onRefresh={refresh}>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text variant="title">Reports</Text>
@@ -70,7 +65,7 @@ export default function ReportsScreen() {
       <FilterChips options={rangeOptions} selected={range} onSelect={(value) => setRange(value as ReportRangeKey)} />
       <Text variant="caption" color={c.textMuted}>{selectedRange.label}</Text>
 
-      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+      {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
 
       {isLoading ? (
         <LoadingState message="Loading reports..." />

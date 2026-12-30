@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using HaulScout.Application.Common;
 using Microsoft.AspNetCore.Mvc;
 using HaulScout.Api.Controllers;
@@ -8,6 +10,7 @@ using HaulScout.Application.Inventory;
 using HaulScout.Application.Organizations;
 using HaulScout.Application.Search;
 using HaulScout.Application.Security;
+using HaulScout.Application.Storefront;
 using HaulScout.Domain;
 using HaulScout.Domain.Entities;
 using HaulScout.Infrastructure.Inventory;
@@ -64,7 +67,7 @@ public sealed class OperationsQueryTranslationTests(PostgresFixture postgres)
         db.AcquisitionLots.Add(new AcquisitionLot { OrganizationId = org, Name = "Anonymous haul", PurchaseSubtotal = 30m });
         await db.SaveChangesAsync();
 
-        AcquisitionLotsController controller = new(db, new StubCurrentUser(org, user));
+        AcquisitionLotsController controller = AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user));
         SupplierRollupListDto rollup = Value(await controller.Suppliers(CancellationToken.None));
 
         Assert.Equal(150m, rollup.TotalSpend);
@@ -89,7 +92,7 @@ public sealed class OperationsQueryTranslationTests(PostgresFixture postgres)
         db.AcquisitionLots.Add(lot);
         await db.SaveChangesAsync();
 
-        AcquisitionLotsController controller = new(db, new StubCurrentUser(org, user));
+        AcquisitionLotsController controller = AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user));
         AcquisitionLotListDto result = Value(await controller.Browse(search: null, page: 1, pageSize: 25, CancellationToken.None));
 
         Assert.Equal(120m, result.Summary.TotalSpend);
@@ -109,7 +112,7 @@ public sealed class OperationsQueryTranslationTests(PostgresFixture postgres)
             new AcquisitionLot { OrganizationId = org, Name = "Auction pickup", SupplierName = "Northside", PurchaseSubtotal = 400m });
         await db.SaveChangesAsync();
 
-        AcquisitionLotsController controller = new(db, new StubCurrentUser(org, user));
+        AcquisitionLotsController controller = AcquisitionLotsControllerFactory.Create(db, new StubCurrentUser(org, user));
 
         Assert.Equal("Maple St estate", Single(await controller.Browse("MAPLE", 1, 25, CancellationToken.None)).Name);
         Assert.Equal("Auction pickup", Single(await controller.Browse("northside", 1, 25, CancellationToken.None)).Name);
@@ -437,4 +440,233 @@ public sealed class OperationsQueryTranslationTests(PostgresFixture postgres)
 
     private static T Value<T>(ActionResult<T> result) => result.Value
         ?? throw new InvalidOperationException($"expected a value, got {result.Result?.GetType().Name}");
+
+    [Fact]
+    public async Task Customer_list_totals_translate_to_sql()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext _ = db;
+        DateTimeOffset latest = new(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);
+        Customer buyer = new() { OrganizationId = org, DisplayName = "Buyer" };
+        buyer.ChannelIdentities.Add(new CustomerChannelIdentity { OrganizationId = org, Channel = "eBay", ExternalUserId = "buyer1" });
+        db.Customers.AddRange(buyer, new Customer { OrganizationId = org, DisplayName = "Never bought" });
+        db.Orders.AddRange(
+            new Order { OrganizationId = org, OrderNumber = "SH-1", Customer = buyer, PaymentStatus = PaymentStatus.Paid, GrandTotal = 40m },
+            new Order { OrganizationId = org, OrderNumber = "SH-2", Customer = buyer, PaymentStatus = PaymentStatus.Pending, GrandTotal = 25m });
+        await db.SaveChangesAsync();
+        await db.Orders.Where(order => order.OrderNumber == "SH-2").ExecuteUpdateAsync(set => set.SetProperty(order => order.CreatedAt, latest));
+        await db.Orders.Where(order => order.OrderNumber == "SH-1").ExecuteUpdateAsync(set => set.SetProperty(order => order.CreatedAt, latest.AddDays(-1)));
+        CustomersController controller = new(db, new StubCurrentUser(org, user));
+
+        IReadOnlyList<CustomerSummaryDto> customers = (await controller.List(null, null, CancellationToken.None)).Value!;
+
+        CustomerSummaryDto found = Assert.Single(customers, customer => customer.Id == buyer.Id);
+        Assert.Equal((2, 40m, latest), (found.OrderCount, found.LifetimeSpend, found.LastOrderAt!.Value));
+        Assert.Equal(["eBay"], found.Channels!);
+        CustomerSummaryDto empty = Assert.Single(customers, customer => customer.Id != buyer.Id);
+        Assert.Equal((0, 0m, null), (empty.OrderCount, empty.LifetimeSpend, empty.LastOrderAt));
+        Assert.Equal(2, (await controller.Get(buyer.Id, CancellationToken.None)).Value!.Orders.Count);
+    }
+
+    [Fact]
+    public async Task Sales_browse_pages_and_sums_in_sql()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext _ = db;
+        Sale Add(string title, SaleStatus status, bool remitted)
+        {
+            Sale sale = new()
+            {
+                OrganizationId = org,
+                InventoryItem = new InventoryItem { OrganizationId = org, Title = title, Status = InventoryStatus.Sold },
+                Platform = "eBay",
+                SoldPrice = 100m,
+                ShippingCharged = 5m,
+                CostOfGoods = 20m,
+                PlatformFees = 10m,
+                SuppliesCost = 1m,
+                OtherCosts = 2m,
+                SalesTaxCollected = 7m,
+                TaxRemittedByPlatform = remitted,
+                Status = status,
+                SoldAt = DateTimeOffset.UtcNow,
+            };
+            sale.RecomputeNet();
+            db.Sales.Add(sale);
+            return sale;
+        }
+
+        Sale refunded = Add("Lamp", SaleStatus.Delivered, remitted: false);
+        Add("Mug", SaleStatus.Delivered, remitted: true);
+        Add("Coat", SaleStatus.Cancelled, remitted: false);
+        db.Refunds.Add(new Refund { OrganizationId = org, Sale = refunded, ItemAmount = 15m, ShippingRefunded = 1m, Reason = "scratch", RecordedByUserId = user });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        SaleQueryService queries = new(db, new StubCurrentUser(org, user));
+
+        SaleListDto page = await queries.BrowseAsync(null, null, "item", false, 2, 1, CancellationToken.None);
+
+        Assert.Equal((3, 3), (page.Total, page.PageCount));
+        SaleDto lamp = Assert.Single(page.Items);
+        Assert.Equal(("Lamp", 16m), (lamp.InventoryItemTitle, lamp.TotalRefunded));
+        Assert.Equal((2, 200m, 14m, 7m, 16m), (page.Summary.RealizedCount, page.Summary.ItemSales, page.Summary.SalesTaxCollected, page.Summary.SalesTaxOwed, page.Summary.TotalRefunded));
+        Assert.Equal(1, (await queries.BrowseAsync(null, "mug", "netProfit", true, 1, 25, CancellationToken.None)).Total);
+        Assert.Equal(0m, (await queries.BrowseAsync(null, "nothing", null, true, 1, 25, CancellationToken.None)).Summary.TotalRefunded);
+    }
+
+    [Fact]
+    public async Task Budget_summary_and_inventory_tab_counts_translate_to_sql()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext _ = db;
+        StubCurrentUser currentUser = new(org, user);
+        db.Expenses.AddRange(
+            new Expense { OrganizationId = org, Category = ExpenseCategory.InventoryPurchase, Description = "Lamp", Amount = 30m },
+            new Expense { OrganizationId = org, Category = ExpenseCategory.Supplies, Description = "Boxes", Amount = 12.5m });
+        db.InventoryItems.AddRange(
+            new InventoryItem { OrganizationId = org, Title = "Lamp", Status = InventoryStatus.ReadyToList },
+            new InventoryItem { OrganizationId = org, Title = "Mug", Status = InventoryStatus.Listed },
+            new InventoryItem { OrganizationId = org, Title = "Coat", Status = InventoryStatus.Sold });
+        await db.SaveChangesAsync();
+
+        BudgetSummaryDto budget = (await new BudgetsController(db, currentUser).Summary(CancellationToken.None)).Value!;
+        InventoryListDto sold = await new InventoryQueryService(new EfInventoryStore(db), currentUser).BrowseAsync(
+            InventoryStatus.Sold, null, false, null, null, null, true, 1, 25, null, false, false, CancellationToken.None);
+
+        Assert.Equal((42.5m, 30m), (budget.TotalExpenses, budget.InventoryPurchases));
+        Assert.Equal(1, sold.Total);
+        Assert.Equal(3, sold.LifecycleCounts!.Sum(entry => entry.Count));
+        Assert.Equal(2, sold.LifecycleCounts!.Single(entry => entry.Group == InventoryLifecycleGroup.Active).Count);
+    }
+
+    [Fact]
+    public async Task Several_order_queues_are_read_in_three_queries()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await db.DisposeAsync();
+        CommandCounter counter = new();
+        TenantContext tenant = new();
+        tenant.SetOrganization(org);
+        await using HaulScoutDbContext counted = new(
+            new DbContextOptionsBuilder<HaulScoutDbContext>().UseNpgsql(postgres.ConnectionString).AddInterceptors(counter).Options, tenant);
+        counted.Orders.AddRange(Enumerable.Range(0, 4).Select(index => new Order
+        {
+            OrganizationId = org,
+            OrderNumber = $"SH-{index}",
+            Status = OrderStatus.Paid,
+            PaymentStatus = PaymentStatus.Paid,
+            PaidAt = DateTimeOffset.UtcNow,
+        }));
+        await counted.SaveChangesAsync();
+        counter.Count = 0;
+
+        OrderStagesView view = await OrdersServiceFactory.Create(counted, new StubCurrentUser(org, user))
+            .BrowseStagesAsync(Enum.GetValues<OrderWorkflowStage>(), 2, CancellationToken.None);
+
+        Assert.Equal(3, counter.Count);
+        Assert.Equal(4, view.Counts.Values.Sum());
+        Assert.Equal(2, view.Orders.Values.Sum(orders => orders.Count));
+    }
+
+    [Fact]
+    public async Task An_order_workspace_takes_as_many_queries_for_four_lines_as_for_one()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext _ = db;
+        (Order small, Sale[] _) = await OrderWorkspaceTests.SeedAsync(db, org, user, "Lamp");
+        (Order large, Sale[] _) = await OrderWorkspaceTests.SeedAsync(db, org, user, "Chair", "Rug", "Vase", "Clock");
+        CommandCounter counter = new();
+        await using HaulScoutDbContext counted = Counted(org, counter);
+        OrdersWorkflowService orders = OrdersServiceFactory.Create(counted, new StubCurrentUser(org, user));
+
+        await orders.GetAsync(large.Id, CancellationToken.None);
+        int detail = counter.Count;
+        counter.Count = 0;
+        await orders.GetWorkspaceAsync(small.Id, CancellationToken.None);
+        int one = counter.Count;
+        counter.Count = 0;
+        OrderWorkspaceDto workspace = (await orders.GetWorkspaceAsync(large.Id, CancellationToken.None)).Value!;
+
+        Assert.Equal(detail + 3, counter.Count);
+        Assert.Equal(one, counter.Count);
+        Assert.Equal(4, workspace.LineDetails.Count);
+        Assert.All(workspace.LineDetails, line => Assert.Equal((1, 2, 2), (line.Returns.Count, line.Refunds.Count, line.Corrections.Count)));
+    }
+
+    [Fact]
+    public async Task An_inventory_batch_takes_the_same_queries_however_many_items()
+    {
+        (HaulScoutDbContext db, Guid org, Guid user) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext _ = db;
+        InventoryItem[] items = [.. Enumerable.Range(0, 5).Select(index => new InventoryItem
+        {
+            OrganizationId = org,
+            Title = $"Lamp {index}",
+            Photos = { new InventoryPhoto { ContentType = "image/png", Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] } } },
+        })];
+        items[0].BundleComponents.Add(new InventoryBundleComponent { OrganizationId = org, ComponentInventoryItemId = items[1].Id, TitleSnapshot = "Was" });
+        db.InventoryItems.AddRange(items);
+        await db.SaveChangesAsync();
+        CommandCounter counter = new();
+        await using HaulScoutDbContext counted = Counted(org, counter);
+        InventoryQueryService queries = new(new EfInventoryStore(counted), new StubCurrentUser(org, user));
+
+        await queries.GetManyAsync(new BatchInventoryRequest([items[0].Id]), CancellationToken.None);
+        int one = counter.Count;
+        counter.Count = 0;
+        IReadOnlyList<InventoryItemDto> found = (await queries.GetManyAsync(
+            new BatchInventoryRequest([.. items.Select(item => item.Id)]), CancellationToken.None)).Value!;
+
+        Assert.Equal(one, counter.Count);
+        Assert.Equal(items.Select(item => item.Id), found.Select(item => item.Id));
+        Assert.All(found, item => Assert.Single(item.Photos));
+        Assert.Equal("Lamp 1", Assert.Single(found[0].BundleComponents).ComponentTitle);
+    }
+
+    private HaulScoutDbContext Counted(Guid org, CommandCounter counter)
+    {
+        TenantContext tenant = new();
+        tenant.SetOrganization(org);
+        return new HaulScoutDbContext(
+            new DbContextOptionsBuilder<HaulScoutDbContext>().UseNpgsql(postgres.ConnectionString).AddInterceptors(counter).Options, tenant);
+    }
+
+    [Fact]
+    public async Task Storefront_shelf_and_photo_queries_translate_to_sql()
+    {
+        (HaulScoutDbContext db, Guid org, Guid _) = await postgres.NewOrganizationAsync();
+        await using HaulScoutDbContext scope = db;
+        (await db.Organizations.SingleAsync(entry => entry.Id == org)).StoreDomain = $"{org:N}.example.com";
+        InventoryPhoto photo = new() { ContentType = "image/png", Content = new() { OriginalBytes = [1, 2], ThumbnailBytes = [3] } };
+        InventoryItem item = new() { Title = "Lamp", Category = "Home", Status = InventoryStatus.Listed, EstimatedSalePrice = 30m, Photos = { photo } };
+        db.InventoryItems.Add(item);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        EfStorefrontCatalogStore store = new(db);
+
+        foreach (CatalogSort sort in Enum.GetValues<CatalogSort>())
+        {
+            Assert.Single((await store.BrowseAsync(org, "Home", "lam", 0, 10, 30m, false, sort)).Rows);
+        }
+
+        Assert.Equal([("Home", 1)], await store.ListCategoriesAsync(org, CancellationToken.None));
+        Assert.Equal(photo.Id, (await store.FindPublicPhotoAsync(photo.Id, CancellationToken.None))!.Id);
+        InventoryPhoto thumbnail = (await store.LoadPublicPhotoAsync(photo.Id, fullSize: false, CancellationToken.None))!;
+        Assert.Equal([3], thumbnail.Content?.ThumbnailBytes!);
+        Assert.Null(thumbnail.Content?.OriginalBytes);
+        EfInventoryPhotoStore owned = new(db);
+        Assert.NotNull(await owned.FindPhotoVersionAsync(org, item.Id, photo.Id, CancellationToken.None));
+    }
+
+    private sealed class CommandCounter : DbCommandInterceptor
+    {
+        public int Count { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Count++;
+            return ValueTask.FromResult(result);
+        }
+    }
 }

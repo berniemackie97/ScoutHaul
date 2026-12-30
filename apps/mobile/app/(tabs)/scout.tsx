@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { StatusPill } from '../../src/components/StatusPill';
 import { Text } from '../../src/components/Text';
 import { radius, spacing } from '../../src/components/theme';
 import { useAppTheme } from '../../src/context/ThemeContext';
-import type { InventoryItem } from '../../src/domain/types';
+import { useApiResource } from '../../src/hooks/useApiResource';
 import { useConnectivity } from '../../src/hooks/useConnectivity';
 import { formatMoney } from '../../src/utils/money';
 import { inventoryStatusTone } from '../../src/utils/statusTone';
@@ -32,26 +32,28 @@ export default function ScoutScreen() {
   const { colors: c, shadows: s } = useAppTheme();
   const connectivity = useConnectivity();
   const [searchQuery, setSearchQuery] = useState('');
-  const [recentItems, setRecentItems] = useState<InventoryItem[]>([]);
-  const [recentLoading, setRecentLoading] = useState(false);
-  const [recentError, setRecentError] = useState<string | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!connectivity.isOnline) return;
-      setRecentLoading(true);
-      api
-        .inventory()
-        .then((items) => {
-          setRecentItems(items.slice(0, 5));
-          setRecentError(null);
-        })
-        .catch((e: unknown) =>
-          setRecentError(e instanceof Error ? e.message : 'Failed to load recent items')
-        )
-        .finally(() => setRecentLoading(false));
-    }, [connectivity.isOnline])
+  const fetchRecent = useCallback(
+    async (signal: AbortSignal) => {
+      const result = await api.browseInventory({ page: 1, pageSize: 5, desc: true }, { signal });
+      return result.items;
+    },
+    [],
   );
+
+  const {
+    data: recentData,
+    isLoading: recentLoading,
+    isRefreshing: recentRefreshing,
+    error: recentError,
+    refresh: refreshRecent,
+    reload: reloadRecent,
+  } = useApiResource(fetchRecent, {
+    cacheKey: 'scout:recent',
+    enabled: connectivity.isOnline,
+  });
+
+  const recentItems = recentData ?? [];
 
   function handleSearch() {
     if (!searchQuery.trim()) return;
@@ -97,7 +99,11 @@ export default function ScoutScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    <Screen edges={['left', 'right']}>
+    <Screen
+      edges={['left', 'right']}
+      refreshing={recentRefreshing}
+      onRefresh={connectivity.isOnline ? refreshRecent : undefined}
+    >
       <LinearGradient
         colors={[c.primary, c.primaryPressed]}
         start={{ x: 0, y: 0 }}
@@ -199,7 +205,7 @@ export default function ScoutScreen() {
       </View>
 
       {/* Recent inventory */}
-      {recentError ? <ErrorBanner message={recentError} /> : null}
+      {recentError ? <ErrorBanner message={recentError} onRetry={reloadRecent} /> : null}
       {recentLoading && recentItems.length === 0 ? <SkeletonList count={2} /> : null}
       {recentItems.length > 0 ? (
         <>

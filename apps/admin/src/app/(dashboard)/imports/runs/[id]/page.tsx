@@ -8,6 +8,7 @@ import { getApiClient } from "@/lib/api";
 import { RerunButton } from "./rerun-button";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Import" };
 
 const BADGE: Record<Tone, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   success: "success",

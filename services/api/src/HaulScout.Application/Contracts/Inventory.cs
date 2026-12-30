@@ -225,6 +225,9 @@ public sealed record InventoryRowFactsDto(
 
 public sealed record InventoryLifecycleCountDto(InventoryLifecycleGroup Group, int Count);
 
+/// <summary>Read several known items at once. Repeated ids count once; at most 100 different ones.</summary>
+public sealed record BatchInventoryRequest(IReadOnlyList<Guid> Ids);
+
 /// <summary>Put many items in one place at once — a bin, a shelf, a tote. Null or blank clears it.</summary>
 public sealed record SetInventoryLocationRequest(IReadOnlyList<Guid> InventoryItemIds, string? StorageLocation);
 

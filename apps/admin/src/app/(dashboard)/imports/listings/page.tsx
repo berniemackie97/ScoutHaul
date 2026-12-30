@@ -5,6 +5,7 @@ import { ListingsBoard } from "./listings-board";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Listings to match" };
 
 const VIEWS = ["Pending", "Linked", "Ignored"] as const;
 type View = (typeof VIEWS)[number];

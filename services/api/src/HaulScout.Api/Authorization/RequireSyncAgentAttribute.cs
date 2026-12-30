@@ -15,8 +15,10 @@ namespace HaulScout.Api.Authorization;
 /// does, so the tenant filter and permission checks behind it work unchanged.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class RequireSyncAgentAttribute : AuthorizeAttribute, IAsyncAuthorizationFilter
+public sealed class RequireSyncAgentAttribute : AuthorizeAttribute, IAsyncAuthorizationFilter, IOrganizationGate
 {
+    public string? RequiredPermission => null;
+
     public RequireSyncAgentAttribute()
     {
         AuthenticationSchemes = SyncAgentAuthDefaults.Scheme;

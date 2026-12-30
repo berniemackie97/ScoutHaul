@@ -1,9 +1,7 @@
-using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HaulScout.Api.Services;
 using HaulScout.Application.Contracts;
-using HaulScout.Application.Inventory;
 using HaulScout.Application.Storefront;
 
 namespace HaulScout.Api.Controllers;
@@ -20,12 +18,16 @@ namespace HaulScout.Api.Controllers;
 [AllowAnonymous]
 public sealed class StorefrontController(StorefrontStoreResolver resolver, StorefrontCatalogService catalog) : HaulScoutControllerBase
 {
+    /// <summary>One page of the shelf. <paramref name="sort"/> is featured (the default), newest, price_asc or price_desc.</summary>
     [HttpGet("listings")]
     public async Task<ActionResult<StorefrontPageDto<StorefrontListingDto>>> Browse(
         [FromQuery] string? category,
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 24,
+        [FromQuery] decimal? maxPrice = null,
+        [FromQuery] bool? featured = null,
+        [FromQuery] string? sort = null,
         CancellationToken cancellationToken = default)
     {
         if (await resolver.ResolveAsync(Request, cancellationToken) is not Guid organizationId)
@@ -33,7 +35,8 @@ public sealed class StorefrontController(StorefrontStoreResolver resolver, Store
             return Invalid("Unknown store.");
         }
 
-        return await catalog.BrowseAsync(organizationId, category, search, page, pageSize, cancellationToken);
+        return await catalog.BrowseAsync(
+            organizationId, category, search, page, pageSize, maxPrice, featured, sort, cancellationToken);
     }
 
     [HttpGet("listings/{slug}")]
@@ -66,34 +69,6 @@ public sealed class StorefrontController(StorefrontStoreResolver resolver, Store
     public async Task<IActionResult> Photo(Guid photoId, [FromQuery] string? size, CancellationToken cancellationToken)
     {
         bool full = string.Equals(size, "full", StringComparison.OrdinalIgnoreCase);
-        PublicPhoto? found = await catalog.FindPublicPhotoAsync(photoId, full, cancellationToken);
-        if (found is null)
-        {
-            return Missing();
-        }
-
-        EntityTagHeaderValue entityTag = new($"\"{found.Tag}\"");
-        IList<EntityTagHeaderValue> held = Request.GetTypedHeaders().IfNoneMatch;
-        if (held.Any(candidate => candidate.Compare(entityTag, useStrongComparison: false)))
-        {
-            SetPhotoCaching(entityTag);
-            return StatusCode(StatusCodes.Status304NotModified);
-        }
-
-        PhotoBytes? photo = await found.ReadAsync(cancellationToken);
-        if (photo is null)
-        {
-            return Missing();
-        }
-
-        SetPhotoCaching(entityTag);
-        return File(photo.Bytes, photo.ContentType);
-    }
-
-    // Stored but revalidated on every use, so a revoked listing's photo stops showing on the next request.
-    private void SetPhotoCaching(EntityTagHeaderValue entityTag)
-    {
-        Response.Headers.CacheControl = "public, no-cache";
-        Response.Headers.ETag = entityTag.ToString();
+        return await ServePhotoAsync(await catalog.FindPublicPhotoAsync(photoId, full, cancellationToken), "public, no-cache", cancellationToken);
     }
 }

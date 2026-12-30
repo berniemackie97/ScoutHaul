@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ImageIcon, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Input } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import { loadMatchCandidates, type MatchCandidate } from "./match-actions";
 
 const VERDICT_STYLE: Record<string, string> = {
@@ -84,18 +85,11 @@ export function MatchPanel({
               <button
                 type="button"
                 onClick={() => onSelect(candidate)}
-                className={`flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+                className={`focus-visible:ring-ring flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 ${
                   selected ? "border-copper bg-copper/5 ring-copper/30 ring-2" : "bg-card hover:bg-muted/50"
                 }`}
               >
-                <span className="bg-muted flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                  {thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={thumb} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <ImageIcon className="text-muted-foreground h-4 w-4" aria-hidden />
-                  )}
-                </span>
+                <ItemPhoto src={thumb} width={48} height={48} className="rounded-md border" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{candidate.title}</span>
                   {meta && <span className="text-muted-foreground block truncate text-xs">{meta}</span>}

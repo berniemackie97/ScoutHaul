@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using HaulScout.Application.Inventory;
 using HaulScout.Application.Storefront;
 using HaulScout.Domain;
 using HaulScout.Domain.Entities;
+using HaulScout.Infrastructure.Inventory;
 using HaulScout.Infrastructure.Persistence;
 
 namespace HaulScout.Infrastructure.Storefront;
@@ -15,7 +17,10 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
         string? search,
         int skip,
         int take,
-        CancellationToken cancellationToken)
+        decimal? maxPrice = null,
+        bool? featured = null,
+        CatalogSort sort = CatalogSort.Featured,
+        CancellationToken cancellationToken = default)
     {
         IQueryable<StoreListing> query = Shelf(organizationId);
 
@@ -32,11 +37,21 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
                 || (listing.InventoryItem!.Brand != null && EF.Functions.ILike(listing.InventoryItem.Brand, term)));
         }
 
+        if (maxPrice is decimal ceiling)
+        {
+            query = query.Where(listing => listing.ListPrice <= ceiling);
+        }
+
+        if (featured is bool wanted)
+        {
+            query = query.Where(listing => listing.IsFeatured == wanted);
+        }
+
         int total = await query.CountAsync(cancellationToken);
 
-        List<CatalogRow> rows = await query
-            .OrderByDescending(listing => listing.IsFeatured)
-            .ThenByDescending(listing => listing.PublishedAt ?? listing.CreatedAt)
+        // The id tiebreak keeps listings that sort equal in one order, so paging never repeats or skips one.
+        List<CatalogRow> rows = await Sorted(query, sort)
+            .ThenBy(listing => listing.Id)
             .Skip(skip)
             .Take(take)
             .Select(listing => new CatalogRow(
@@ -118,6 +133,7 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
             .GroupBy(listing => listing.InventoryItem!.Category!)
             .Select(group => new { Name = group.Key, Count = group.Count() })
             .OrderByDescending(group => group.Count)
+            .ThenBy(group => group.Name)
             .ToListAsync(cancellationToken))
         .Select(group => (group.Name, group.Count))
         .ToList();
@@ -127,7 +143,7 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
     /// photo can never outlive its listing's visibility. Org-agnostic and filter-free on purpose: browsers fetch
     /// images without the store header, and the photo id is unguessable.
     /// </summary>
-    public Task<InventoryPhoto?> FindPublicPhotoAsync(Guid photoId, CancellationToken cancellationToken) =>
+    private IQueryable<InventoryPhoto> PublicPhoto(Guid photoId) =>
         db.InventoryPhotos
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -138,8 +154,23 @@ public sealed class EfStorefrontCatalogStore(HaulScoutDbContext db) : IStorefron
                     listing.InventoryItemId == photo.InventoryItemId
                     && listing.OrganizationId == photo.OrganizationId
                     && listing.Status != StoreListingStatus.Draft
-                    && listing.Status != StoreListingStatus.Archived))
-            .FirstOrDefaultAsync(cancellationToken);
+                    && listing.Status != StoreListingStatus.Archived));
+
+    public Task<PhotoVersion?> FindPublicPhotoAsync(Guid photoId, CancellationToken cancellationToken) =>
+        PublicPhoto(photoId).Select(photo => new PhotoVersion(photo.Id, photo.UpdatedAt)).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<InventoryPhoto?> LoadPublicPhotoAsync(Guid photoId, bool fullSize, CancellationToken cancellationToken) =>
+        PublicPhoto(photoId).SelectImage(fullSize).FirstOrDefaultAsync(cancellationToken);
+
+    private static IOrderedQueryable<StoreListing> Sorted(IQueryable<StoreListing> query, CatalogSort sort) => sort switch
+    {
+        CatalogSort.Newest => query.OrderByDescending(listing => listing.PublishedAt ?? listing.CreatedAt),
+        CatalogSort.PriceAscending => query.OrderBy(listing => listing.ListPrice),
+        CatalogSort.PriceDescending => query.OrderByDescending(listing => listing.ListPrice),
+        _ => query
+            .OrderByDescending(listing => listing.IsFeatured)
+            .ThenByDescending(listing => listing.PublishedAt ?? listing.CreatedAt),
+    };
 
     /// <summary>What shoppers browse: Active listings only. Reserved/Sold stay reachable by direct link.</summary>
     private IQueryable<StoreListing> Shelf(Guid organizationId) =>

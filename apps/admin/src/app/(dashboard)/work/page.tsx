@@ -6,6 +6,7 @@ import { refusal } from "@/lib/page-access";
 import { WorkInbox } from "./work-inbox";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Work" };
 
 /** Every open task in the order a sale moves, each linked to the one place it is done. */
 export default async function WorkPage({ searchParams }: { searchParams: Promise<{ lane?: string }> }) {

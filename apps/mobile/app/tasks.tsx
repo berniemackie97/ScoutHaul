@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../src/api';
 import { Button } from '../src/components/Button';
@@ -8,14 +7,15 @@ import { Card } from '../src/components/Card';
 import { EmptyState } from '../src/components/EmptyState';
 import { ErrorBanner } from '../src/components/ErrorBanner';
 import { FilterChips } from '../src/components/FilterChips';
+import { ListScreen } from '../src/components/Screen';
 import { SkeletonList } from '../src/components/Skeleton';
-import { Screen } from '../src/components/Screen';
 import { StatusPill } from '../src/components/StatusPill';
 import { Text } from '../src/components/Text';
 import { TextField } from '../src/components/TextField';
 import { spacing } from '../src/components/theme';
 import { useColors } from '../src/context/ThemeContext';
 import type { ResaleTask, WorkTaskStatus } from '../src/domain/types';
+import { useApiResource } from '../src/hooks/useApiResource';
 import { taskStatusTone } from '../src/utils/statusTone';
 
 type TaskFilter = 'Active' | 'All' | 'Completed';
@@ -35,28 +35,16 @@ const nextAction: Record<WorkTaskStatus, { label: string; status: WorkTaskStatus
 };
 
 export default function TasksScreen() {
-  const c = useColors();
-  const [tasks, setTasks] = useState<ResaleTask[]>([]);
+  const fetchTasks = useCallback(() => api.tasks(), []);
+  const { data, error: loadError, isLoading, isRefreshing, refresh, reload } = useApiResource(fetchTasks, {
+    cacheKey: 'tasks:list',
+  });
   const [title, setTitle] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilter>('Active');
 
-  async function load(showRefresh = false) {
-    if (showRefresh) setRefreshing(true);
-    try {
-      setTasks(await api.tasks());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Tasks unavailable.');
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  }
-
-  useFocusEffect(useCallback(() => { void load(); }, []));
+  const tasks = useMemo(() => data ?? [], [data]);
+  const error = actionError ?? loadError;
 
   const filtered = useMemo(() => {
     if (filter === 'Active') return tasks.filter((t) => t.status !== 'Completed' && t.status !== 'Cancelled');
@@ -64,51 +52,69 @@ export default function TasksScreen() {
     return tasks;
   }, [tasks, filter]);
 
-  async function createTask() {
+  const createTask = useCallback(async () => {
     if (!title.trim()) {
-      setError('Task title is required.');
+      setActionError('Task title is required.');
       return;
     }
     try {
-      await api.createTask({ title, description: null });
+      await api.createTask({ title: title.trim(), description: null });
       setTitle('');
-      setError(null);
-      await load();
+      setActionError(null);
+      refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to create task.');
+      setActionError(e instanceof Error ? e.message : 'Unable to create task.');
     }
-  }
+  }, [title, refresh]);
 
-  async function updateStatus(id: string, status: WorkTaskStatus) {
-    try {
-      await api.updateTaskStatus(id, status);
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to update task.');
-    }
-  }
+  const updateStatus = useCallback(
+    async (id: string, status: WorkTaskStatus) => {
+      try {
+        await api.updateTaskStatus(id, status);
+        setActionError(null);
+        refresh();
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : 'Unable to update task.');
+      }
+    },
+    [refresh],
+  );
 
-  async function deleteTask(task: ResaleTask) {
-    try {
-      await api.deleteTask(task.id);
-      setTasks((current) => current.filter((item) => item.id !== task.id));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to delete task.');
-    }
-  }
+  const deleteTask = useCallback(
+    async (task: ResaleTask) => {
+      try {
+        await api.deleteTask(task.id);
+        setActionError(null);
+        refresh();
+      } catch (e) {
+        setActionError(e instanceof Error ? e.message : 'Unable to delete task.');
+      }
+    },
+    [refresh],
+  );
 
-  function confirmDeleteTask(task: ResaleTask) {
-    Alert.alert('Delete task?', task.title, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void deleteTask(task) },
-    ]);
-  }
+  const confirmDeleteTask = useCallback(
+    (task: ResaleTask) => {
+      Alert.alert('Delete task?', task.title, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => void deleteTask(task) },
+      ]);
+    },
+    [deleteTask],
+  );
 
-  return (
-    <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
-      {error ? <ErrorBanner message={error} /> : null}
+  const renderItem = useCallback(
+    ({ item }: { item: ResaleTask }) => (
+      <View style={styles.listItem}>
+        <TaskCard task={item} onUpdateStatus={updateStatus} onDelete={confirmDeleteTask} />
+      </View>
+    ),
+    [updateStatus, confirmDeleteTask],
+  );
 
+  const header = (
+    <>
+      {error ? <ErrorBanner message={error} onRetry={reload} /> : null}
       <Card>
         <View style={styles.createRow}>
           <TextField
@@ -127,68 +133,89 @@ export default function TasksScreen() {
           />
         </View>
       </Card>
-
       <FilterChips options={filterOptions} selected={filter} onSelect={setFilter} />
+    </>
+  );
 
-      {isLoading ? (
-        <SkeletonList count={4} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon="checkbox-outline"
-          title={filter === 'Active' ? 'No active tasks' : 'No tasks'}
-          message={filter === 'Active'
-            ? 'All caught up. Add tasks for items that need work.'
-            : 'Create tasks for resale work: test, clean, photograph, list, ship.'}
-        />
-      ) : (
-        filtered.map((task) => {
-          const action = nextAction[task.status];
-          return (
-            <Card key={task.id} style={styles.taskCard}>
-              <View style={styles.taskHeader}>
-                <View style={styles.taskInfo}>
-                  <Text
-                    variant="bodyBold"
-                    color={task.status === 'Completed' ? c.textMuted : undefined}
-                    style={task.status === 'Completed' ? styles.completed : null}
-                  >
-                    {task.title}
-                  </Text>
-                  <View style={styles.taskMeta}>
-                    <StatusPill label={task.status} tone={taskStatusTone(task.status)} size="sm" />
-                    {task.dueAt ? (
-                      <Text variant="caption">
-                        Due {new Date(task.dueAt).toLocaleDateString()}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-                <View style={styles.taskActions}>
-                  <Pressable
-                    onPress={() => void updateStatus(task.id, action.status)}
-                    accessibilityRole="button"
-                    accessibilityLabel={action.label}
-                    style={[styles.quickAction, { backgroundColor: c.primaryLight }]}
-                  >
-                    <Ionicons name={action.icon} size={22} color={c.primary} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => confirmDeleteTask(task)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Delete ${task.title}`}
-                    style={[styles.quickAction, { backgroundColor: c.dangerLight }]}
-                  >
-                    <Ionicons name="trash-outline" size={20} color={c.danger} />
-                  </Pressable>
-                </View>
-              </View>
-            </Card>
-          );
-        })
-      )}
-    </Screen>
+  return (
+    <ListScreen
+      data={isLoading ? [] : filtered}
+      renderItem={renderItem}
+      keyExtractor={(task) => task.id}
+      header={header}
+      keyboardAvoiding
+      listEmpty={
+        isLoading ? (
+          <SkeletonList count={4} />
+        ) : (
+          <EmptyState
+            icon="checkbox-outline"
+            title={filter === 'Active' ? 'No active tasks' : 'No tasks'}
+            message={
+              filter === 'Active'
+                ? 'All caught up. Add tasks for items that need work.'
+                : 'Create tasks for resale work: test, clean, photograph, list, ship.'
+            }
+          />
+        )
+      }
+      refreshing={isRefreshing}
+      onRefresh={refresh}
+    />
   );
 }
+
+const TaskCard = memo(function TaskCard({
+  task,
+  onUpdateStatus,
+  onDelete,
+}: {
+  task: ResaleTask;
+  onUpdateStatus: (id: string, status: WorkTaskStatus) => void;
+  onDelete: (task: ResaleTask) => void;
+}) {
+  const c = useColors();
+  const action = nextAction[task.status];
+  return (
+    <Card style={styles.taskCard}>
+      <View style={styles.taskHeader}>
+        <View style={styles.taskInfo}>
+          <Text
+            variant="bodyBold"
+            color={task.status === 'Completed' ? c.textMuted : undefined}
+            style={task.status === 'Completed' ? styles.completed : null}
+          >
+            {task.title}
+          </Text>
+          <View style={styles.taskMeta}>
+            <StatusPill label={task.status} tone={taskStatusTone(task.status)} size="sm" />
+            {task.dueAt ? (
+              <Text variant="caption">Due {new Date(task.dueAt).toLocaleDateString()}</Text>
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.taskActions}>
+          <Pressable
+            onPress={() => onUpdateStatus(task.id, action.status)}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            style={[styles.quickAction, { backgroundColor: c.primaryLight }]}
+          >
+            <Ionicons name={action.icon} size={22} color={c.primary} />
+          </Pressable>
+          <Pressable
+            onPress={() => onDelete(task)}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${task.title}`}
+            style={[styles.quickAction, { backgroundColor: c.dangerLight }]}
+          >
+            <Ionicons name="trash-outline" size={20} color={c.danger} />
+          </Pressable>
+        </View>
+      </View>
+    </Card>
+  );
+});
 
 const styles = StyleSheet.create({
   createRow: {
@@ -198,6 +225,9 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  listItem: {
+    paddingTop: spacing.md,
   },
   taskCard: {
     marginBottom: 0,

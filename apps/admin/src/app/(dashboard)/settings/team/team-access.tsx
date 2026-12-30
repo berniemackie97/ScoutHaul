@@ -7,6 +7,8 @@ import { Copy, Mail, Pencil, Shield, Trash2, UserPlus, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, formatDate } from "@overhaul/ui";
 import { permissionLabel } from "@/lib/permissions";
+import { NativeSelect } from "@/components/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   inviteMember, resendInvite, changeMemberRole, removeMember,
   createRole, updateRole, createInviteCode, deactivateInviteCode, type TeamResult,
@@ -17,7 +19,6 @@ type Role = components["schemas"]["OrganizationRoleDto"];
 type InviteCode = components["schemas"]["OrganizationInviteCodeDto"];
 
 const initial: TeamResult = { ok: false, message: "" };
-const selectClass = "h-9 rounded-lg border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 const date = (value: string | null | undefined) => (formatDate(value));
 
 function Submit({ label }: { label: string }) {
@@ -48,6 +49,7 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
   const codeErrors = codeState.fieldErrors ?? {};
   const codeKey = codeState.formKey ?? "initial";
   const ownerCount = members.filter((member) => member.role === "Owner").length;
+  const { confirm, dialog } = useConfirm();
 
   function run(fn: () => Promise<TeamResult>) {
     startTransition(async () => {
@@ -59,6 +61,7 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
 
   return (
     <div className="space-y-6">
+      {dialog}
       {rowMsg && <p className={`text-sm ${rowMsg.ok ? "text-success" : "text-destructive"}`}>{rowMsg.message}</p>}
 
       {/* Members */}
@@ -78,34 +81,42 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
                   <tr key={member.id}>
                     <td className="px-3 py-2"><span className="font-medium">{member.displayName}</span><span className="text-muted-foreground block text-xs">{member.email}</span></td>
                     <td className="px-3 py-2">
-                      <select
+                      <NativeSelect
                         defaultValue={member.role === "Owner" ? "legacy:Owner" : (member.roleId ?? `legacy:${member.role}`)}
                         disabled={pending}
+                        className="h-9"
                         onChange={(event) => {
                           const value = event.target.value;
                           const current = member.role === "Owner" ? "legacy:Owner" : (member.roleId ?? `legacy:${member.role}`);
                           const revert = () => { event.target.value = current; };
-                          // Never strand the org without an owner — promote a replacement first.
                           if (member.role === "Owner" && value !== "legacy:Owner" && ownerCount <= 1) {
                             setRowMsg({ ok: false, message: "This is the only owner. Make another member an Owner first, then change this one." });
                             revert();
                             return;
                           }
-                          if (value === "legacy:Owner" && member.role !== "Owner" &&
-                              !confirm(`Make ${member.displayName} an Owner? Owners get full control of the organization.`)) {
-                            revert();
+                          const apply = () => {
+                            const roleId = value.startsWith("legacy:") ? null : value;
+                            const legacyRole = value.startsWith("legacy:") ? (value.slice(7) as "Owner" | "Member") : null;
+                            run(() => changeMemberRole(orgId, member.id!, roleId, legacyRole));
+                          };
+                          if (value === "legacy:Owner" && member.role !== "Owner") {
+                            void confirm({
+                              title: `Make ${member.displayName} an Owner?`,
+                              description: "Owners get full control of the organization.",
+                              confirmLabel: "Make owner",
+                            }).then((ok) => {
+                              if (ok) apply();
+                              else revert();
+                            });
                             return;
                           }
-                          const roleId = value.startsWith("legacy:") ? null : value;
-                          const legacyRole = value.startsWith("legacy:") ? (value.slice(7) as "Owner" | "Member") : null;
-                          run(() => changeMemberRole(orgId, member.id!, roleId, legacyRole));
+                          apply();
                         }}
-                        className={selectClass}
                       >
                         <option value="legacy:Owner">Owner</option>
                         <option value="legacy:Member">Member</option>
                         {roles.filter((role) => !role.isOwnerRole).map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-                      </select>
+                      </NativeSelect>
                     </td>
                     <td className="px-3 py-2"><Badge variant={member.inviteStatus === "Active" ? "success" : "warning"}>{member.inviteStatus}</Badge></td>
                     <td className="text-muted-foreground px-3 py-2">{date(member.joinedAt)}</td>
@@ -115,7 +126,7 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
                           <button type="button" disabled={pending} onClick={() => run(() => resendInvite(orgId, member.id!))} className="hover:bg-muted rounded p-1.5" title="Resend invite"><Mail className="h-4 w-4" /></button>
                         )}
                         {member.role !== "Owner" && (
-                          <button type="button" disabled={pending} onClick={() => { if (confirm(`Remove ${member.displayName}?`)) run(() => removeMember(orgId, member.id!)); }} className="text-muted-foreground hover:text-destructive rounded p-1.5" title="Remove"><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" disabled={pending} onClick={() => { void confirm({ title: `Remove ${member.displayName}?`, description: "They lose access to this organization.", confirmLabel: "Remove", destructive: true }).then((ok) => { if (ok) run(() => removeMember(orgId, member.id!)); }); }} className="text-muted-foreground hover:text-destructive rounded p-1.5" title="Remove"><Trash2 className="h-4 w-4" /></button>
                         )}
                       </div>
                     </td>
@@ -152,10 +163,10 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
               <FieldError message={inviteErrors.email} />
             </div>
             <div className="space-y-1">
-              <select key={`roleId:${inviteKey}`} name="roleId" className={selectClass} defaultValue={inviteValues.roleId ?? ""}>
+              <NativeSelect key={`roleId:${inviteKey}`} name="roleId" className="h-9" defaultValue={inviteValues.roleId ?? ""}>
                 <option value="">Member (base)</option>
                 {roles.filter((role) => !role.isOwnerRole).map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-              </select>
+              </NativeSelect>
               <FieldError message={inviteErrors.roleId} />
             </div>
             <div className="self-start"><Submit label="Invite" /></div>
@@ -270,10 +281,10 @@ export function TeamAccess({ orgId, members, roles, permissions, codes }: { orgI
               <FieldError message={codeErrors.name} />
             </div>
             <div className="space-y-1">
-              <select key={`code-role:${codeKey}`} name="roleId" className={selectClass} defaultValue={codeValues.roleId ?? ""}>
+              <NativeSelect key={`code-role:${codeKey}`} name="roleId" className="h-9" defaultValue={codeValues.roleId ?? ""}>
                 <option value="">Member (base)</option>
                 {roles.filter((role) => !role.isOwnerRole).map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-              </select>
+              </NativeSelect>
               <FieldError message={codeErrors.roleId} />
             </div>
             <div className="space-y-1">

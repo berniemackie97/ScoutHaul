@@ -93,7 +93,7 @@ export default function InventoryDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!id) return;
     try {
       const [inv, obs, remoteIssues, localPhotos] = await Promise.all([
@@ -132,12 +132,12 @@ export default function InventoryDetailScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [id]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [id])
+    }, [load])
   );
 
   async function setStatus(status: InventoryStatus) {

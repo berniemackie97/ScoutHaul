@@ -8,7 +8,11 @@ public interface IInventoryPhotoStore
     /// ordering are properties of the set rather than of one row.</summary>
     Task<InventoryItem?> FindItemWithPhotosAsync(Guid organizationId, Guid id, CancellationToken cancellationToken);
 
-    Task<InventoryPhoto?> FindPhotoForOrganizationAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, CancellationToken cancellationToken);
+    /// <summary>Which copy of the photo is current, or null when it is not this organization's.</summary>
+    Task<PhotoVersion?> FindPhotoVersionAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, CancellationToken cancellationToken);
+
+    /// <summary>What one of the photo's two images is read from, under the same rule.</summary>
+    Task<InventoryPhoto?> LoadPhotoImageAsync(Guid organizationId, Guid inventoryItemId, Guid photoId, bool fullSize, CancellationToken cancellationToken);
 
     Task AddAsync(InventoryPhoto photo, CancellationToken cancellationToken);
 

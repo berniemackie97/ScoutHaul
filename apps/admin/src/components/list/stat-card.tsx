@@ -44,7 +44,7 @@ export function StatCard({
   if (href) {
     return (
       <Card className="hover:border-brand-300 p-5 transition-colors">
-        <Link href={href} className="block">
+        <Link href={href} className="focus-visible:ring-ring block rounded-lg focus-visible:outline-none focus-visible:ring-2">
           {body}
         </Link>
       </Card>

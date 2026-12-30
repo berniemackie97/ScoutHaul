@@ -8,6 +8,7 @@ import { getApiClient } from "@/lib/api";
 import { ImportDropZone } from "./import-drop-zone";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Imports" };
 
 const BADGE: Record<Tone, "success" | "warning" | "destructive" | "info" | "secondary"> = {
   success: "success",
@@ -46,7 +47,7 @@ export default async function ImportsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Data"
+        eyebrow="Marketplaces"
         title="Imports"
         description="Bring in the marketplaces' own exports. Anything that matches exactly is recorded for you; only genuine questions reach the queues below. Re-importing a file never duplicates anything."
         action={

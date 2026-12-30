@@ -9,6 +9,7 @@ import { PurchaseLotCreator } from "./purchase-lot-creator";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Purchases" };
 
 
 

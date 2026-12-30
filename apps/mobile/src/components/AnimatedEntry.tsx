@@ -1,4 +1,4 @@
-import { PropsWithChildren, useEffect, useRef } from 'react';
+import { PropsWithChildren, useEffect, useState } from 'react';
 import { Animated, ViewStyle } from 'react-native';
 
 type AnimatedEntryProps = PropsWithChildren<{
@@ -15,8 +15,8 @@ export function AnimatedEntry({
   style,
   children,
 }: AnimatedEntryProps) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const offset = useRef(new Animated.Value(translateY)).current;
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [offset] = useState(() => new Animated.Value(translateY));
 
   useEffect(() => {
     Animated.parallel([
@@ -33,7 +33,7 @@ export function AnimatedEntry({
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [delay, duration, offset, opacity]);
 
   return (
     <Animated.View style={[style, { opacity, transform: [{ translateY: offset }] }]}>

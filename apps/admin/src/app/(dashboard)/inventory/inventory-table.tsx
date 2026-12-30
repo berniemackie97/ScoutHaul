@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Archive, ArrowDown, ArrowUp, GitMerge, ImageIcon, MapPin, Tags, X } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, GitMerge, MapPin, Tags, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, Input, formatCurrency } from "@overhaul/ui";
 import { When } from "@/components/when";
+import { ItemPhoto } from "@/components/item-photo";
+import { NativeSelect } from "@/components/native-select";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   MANUAL_INVENTORY_STATUSES,
   TERMINAL_STATUSES,
@@ -43,9 +46,16 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
   const [location, setLocation] = useState("");
   const [stage, setStage] = useState<InventoryStatus>("ReadyToList");
   const [pending, startTransition] = useTransition();
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const [stageOverrides, setStageOverrides] = useState<Record<string, InventoryStatus>>({});
+  const { confirm, dialog } = useConfirm();
+  const visible = useMemo(
+    () => items.filter((item) => !item.id || !hiddenIds.has(item.id)).map((item) => (item.id && stageOverrides[item.id] ? { ...item, status: stageOverrides[item.id] } : item)),
+    [items, hiddenIds, stageOverrides],
+  );
 
-  const selected = useMemo(() => items.filter((item) => item.id && selectedIds.has(item.id)), [items, selectedIds]);
-  const allSelected = items.length > 0 && items.every((item) => item.id && selectedIds.has(item.id));
+  const selected = useMemo(() => visible.filter((item) => item.id && selectedIds.has(item.id)), [visible, selectedIds]);
+  const allSelected = visible.length > 0 && visible.every((item) => item.id && selectedIds.has(item.id));
   const targets = selected.map((item) => ({ id: item.id!, title: item.title ?? "Item" }));
 
   function toggle(id: string) {
@@ -60,7 +70,7 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
 
   function toggleAll() {
     setResult(null);
-    setSelectedIds(allSelected ? new Set() : new Set(items.map((item) => item.id!).filter(Boolean)));
+    setSelectedIds(allSelected ? new Set() : new Set(visible.map((item) => item.id!).filter(Boolean)));
   }
 
   function finish(next: BulkInventoryResult) {
@@ -77,14 +87,54 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
     startTransition(async () => finish(await work()));
   }
 
-  function archive() {
-    if (!window.confirm(`Archive ${selected.length} item${selected.length === 1 ? "" : "s"}? They leave the active list but stay in history and reports. Listed or sold items are refused.`)) return;
-    run(() => archiveInventoryItems(targets));
+  async function archive() {
+    const ok = await confirm({
+      title: `Archive ${selected.length} item${selected.length === 1 ? "" : "s"}?`,
+      description: "They leave the active list but stay in history and reports. Listed or sold items are refused.",
+      confirmLabel: "Archive",
+      destructive: true,
+    });
+    if (!ok) return;
+    const ids = targets.map((target) => target.id);
+    setHiddenIds((current) => new Set([...current, ...ids]));
+    run(async () => {
+      const next = await archiveInventoryItems(targets);
+      if (!next.ok) setHiddenIds((current) => {
+        const restored = new Set(current);
+        for (const id of ids) restored.delete(id);
+        return restored;
+      });
+      return next;
+    });
   }
 
-  function applyStage() {
-    if (TERMINAL_STATUSES.includes(stage) && !window.confirm(`Mark ${selected.length} item${selected.length === 1 ? "" : "s"} ${inventoryStatusLabel(stage).toLowerCase()}? This removes them from active stock.`)) return;
-    run(() => setInventoryStage(targets, stage));
+  async function applyStage() {
+    if (TERMINAL_STATUSES.includes(stage)) {
+      const ok = await confirm({
+        title: `Mark ${selected.length} item${selected.length === 1 ? "" : "s"} ${inventoryStatusLabel(stage).toLowerCase()}?`,
+        description: "This removes them from active stock.",
+        confirmLabel: "Update stage",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    const ids = targets.map((target) => target.id);
+    setStageOverrides((current) => {
+      const next = { ...current };
+      for (const id of ids) next[id] = stage;
+      return next;
+    });
+    run(async () => {
+      const next = await setInventoryStage(targets, stage);
+      if (!next.ok) {
+        setStageOverrides((current) => {
+          const restored = { ...current };
+          for (const id of ids) delete restored[id];
+          return restored;
+        });
+      }
+      return next;
+    });
   }
 
   function applySort(column: string) {
@@ -98,7 +148,7 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
 
   const SortHeader = ({ column, label, right = false, className = "" }: { column: string; label: string; right?: boolean; className?: string }) => (
     <th className={`px-4 py-3 font-medium ${right ? "text-right" : ""} ${className}`}>
-      <button type="button" onClick={() => applySort(column)} className={`hover:text-foreground inline-flex items-center gap-1 uppercase ${right ? "flex-row-reverse" : ""}`}>
+      <button type="button" onClick={() => applySort(column)} className={`hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 uppercase focus-visible:outline-none focus-visible:ring-2 ${right ? "flex-row-reverse" : ""}`}>
         {label}
         {sort === column && (desc ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
       </button>
@@ -158,22 +208,23 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
           )}
           {tool === "stage" && selected.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <NativeSelect
                 value={stage}
                 onChange={(event) => setStage(event.target.value as InventoryStatus)}
-                className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+                className="h-9 w-auto"
                 aria-label="Stage"
               >
                 {MANUAL_INVENTORY_STATUSES.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
-              </select>
+              </NativeSelect>
               <Button size="sm" disabled={pending} onClick={applyStage}>{pending ? "Updating…" : `Set ${selected.length}`}</Button>
               <span className="text-muted-foreground text-xs">Items with a sale, or not ready to list, are refused and named.</span>
             </div>
           )}
         </div>
       )}
+      {dialog}
       {tool === "merge" && selected.length > 1 && <MergeDialog rows={selected} onClose={() => setTool(null)} />}
 
       <div className="bg-card overflow-x-auto rounded-xl border">
@@ -181,7 +232,7 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
           <thead className="bg-muted/40 text-muted-foreground border-b text-left text-xs uppercase tracking-wide">
             <tr>
               <th className="w-10 px-4 py-3">
-                <input type="checkbox" aria-label="Select every item on this page" checked={allSelected} onChange={toggleAll} className="border-input h-4 w-4 rounded" />
+                <input type="checkbox" aria-label="Select every item on this page" checked={allSelected} onChange={toggleAll} className="border-input focus-visible:ring-ring h-4 w-4 rounded focus-visible:outline-none focus-visible:ring-2" />
               </th>
               <SortHeader column="title" label="Item" />
               <th className="px-4 py-3 font-medium">Stage</th>
@@ -193,7 +244,7 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
             </tr>
           </thead>
           <tbody className="divide-y">
-            {items.map((item) => {
+            {visible.map((item) => {
               const facts = item.facts;
               const sold = Boolean(item.isSold && facts?.soldPrice != null);
               const cost = getInventoryCost(item);
@@ -208,18 +259,11 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
               return (
                 <tr key={item.id} className={`hover:bg-muted/30 transition-colors ${checked ? "bg-brand-500/5" : ""}`}>
                   <td className="px-4 py-3">
-                    <input type="checkbox" aria-label={`Select ${item.title}`} checked={checked} onChange={() => item.id && toggle(item.id)} className="border-input h-4 w-4 rounded" />
+                    <input type="checkbox" aria-label={`Select ${item.title}`} checked={checked} onChange={() => item.id && toggle(item.id)} className="border-input focus-visible:ring-ring h-4 w-4 rounded focus-visible:outline-none focus-visible:ring-2" />
                   </td>
                   <td className="p-0">
                     <Link href={`/inventory/${item.id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 sm:min-w-64">
-                      <div className="bg-muted flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                        {item.thumbnailUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
-                        ) : (
-                          <ImageIcon className="text-muted-foreground h-5 w-5" />
-                        )}
-                      </div>
+                      <ItemPhoto src={item.thumbnailUrl} width={44} height={44} className="rounded-md border" />
                       <div className="min-w-0">
                         <p className="text-foreground max-w-[340px] truncate font-medium">{item.title}</p>
                         {(subtitle || item.storageLocation) && (
@@ -247,7 +291,7 @@ export function InventoryTable({ items, sort = "updatedAt", desc = true }: { ite
                         Sold <When value={facts.soldAt} />
                       </span>
                     ) : days != null ? (
-                      <span className={days > 90 ? "font-medium text-warning" : ""}>{days}d</span>
+                      <span className={`tabular-nums ${days > 90 ? "font-medium text-warning" : ""}`}>{days}d</span>
                     ) : (
                       "—"
                     )}

@@ -22,6 +22,20 @@ public static class SyncAgentAuthDefaults
 
     /// <summary>Why a device token was refused, for the challenge to tell the extension.</summary>
     internal const string FailureItem = "haulscout:sync_agent_failure";
+
+    /// <summary>The device token a request carries, or null. It has the right shape; nothing has checked that it is real.</summary>
+    internal static string? ReadToken(HttpRequest request)
+    {
+        const string bearer = "Bearer ";
+        string? header = request.Headers.Authorization.FirstOrDefault();
+        if (header is null || !header.StartsWith(bearer, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string token = header[bearer.Length..].Trim();
+        return SyncSecrets.LooksLikeToken(token) ? token : null;
+    }
 }
 
 /// <summary>
@@ -43,15 +57,7 @@ public sealed class SyncAgentAuthenticationHandler(
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        string? header = Request.Headers.Authorization.FirstOrDefault();
-        const string bearer = "Bearer ";
-        if (header is null || !header.StartsWith(bearer, StringComparison.OrdinalIgnoreCase))
-        {
-            return AuthenticateResult.NoResult();
-        }
-
-        string token = header[bearer.Length..].Trim();
-        if (!SyncSecrets.LooksLikeToken(token))
+        if (SyncAgentAuthDefaults.ReadToken(Request) is not string token)
         {
             return AuthenticateResult.NoResult();
         }
@@ -80,7 +86,7 @@ public sealed class SyncAgentAuthenticationHandler(
 
         Claim[] claims =
         [
-            // The rate limiter partitions by this, so each browser gets its own allowance.
+            // Named apart from people. The rate limiter runs before this scheme does and goes by the token instead.
             new(ClaimTypes.NameIdentifier, $"agent:{agent.Id}"),
             new(SyncAgentAuthDefaults.AgentIdClaim, agent.Id.ToString()),
             new(SyncAgentAuthDefaults.OrganizationIdClaim, agent.OrganizationId.ToString()),

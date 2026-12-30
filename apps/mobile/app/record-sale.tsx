@@ -13,7 +13,8 @@ import { TextField } from '../src/components/TextField';
 import { radius, spacing } from '../src/components/theme';
 import { useAppTheme } from '../src/context/ThemeContext';
 import { ordersApi } from '../src/api/orders';
-import type { ChannelFeeProfile, ChannelFeeRule, SaleCandidate, SaleChannelOption } from '../src/domain/order.types';
+import type { ChannelFeeProfile, SaleCandidate, SaleChannelOption } from '../src/domain/order.types';
+import { computeSaleMath } from '../src/domain/saleMath';
 import { useHaptics } from '../src/hooks/useHaptics';
 import { formatMoney, parseOptionalNumber } from '../src/utils/money';
 import { QueuedBanner } from '../src/components/QueuedBanner';
@@ -21,7 +22,6 @@ import { enqueueOperation } from '../src/db/localStore';
 import { isWorthQueueing } from '../src/services/offlineWrites';
 
 const localDateValue = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-const round2 = (value: number) => Math.round(value * 100) / 100;
 const compactId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 function moneyValue(value: string, field: string, errors: Record<string, string>): number {
@@ -37,18 +37,6 @@ function moneyValue(value: string, field: string, errors: Record<string, string>
     return 0;
   }
   return parsed;
-}
-
-function estimateRule(rule: ChannelFeeRule, salePrice: number): number {
-  const above = Math.max(0, rule.appliesAboveAmount ?? 0);
-  const upTo = rule.appliesUpToAmount ?? salePrice;
-  const basis = Math.max(0, Math.min(salePrice, upTo) - above);
-  if (basis <= 0 && (rule.percent ?? 0) > 0) return 0;
-
-  let fee = (basis * Math.max(0, rule.percent ?? 0)) / 100 + Math.max(0, rule.fixedAmount ?? 0);
-  if (rule.minimumFee != null) fee = Math.max(fee, rule.minimumFee);
-  if (rule.maximumFee != null) fee = Math.min(fee, rule.maximumFee);
-  return round2(fee);
 }
 
 type LaunchParams = {
@@ -77,10 +65,6 @@ function launchedCandidate(params: LaunchParams): SaleCandidate | null {
 
 const describeCandidate = (candidate: SaleCandidate) =>
   `${candidate.status} · COGS ${formatMoney(candidate.costOfGoods)}${candidate.listingPlatform ? ` · ${candidate.listingPlatform}` : ''}`;
-
-function estimateRules(rules: ChannelFeeRule[] | null | undefined, salePrice: number): number {
-  return round2((rules ?? []).reduce((sum, rule) => sum + estimateRule(rule, salePrice), 0));
-}
 
 export default function RecordSaleScreen() {
   const { colors: c, shadows: s } = useAppTheme();
@@ -130,12 +114,21 @@ export default function RecordSaleScreen() {
     };
   }, []);
 
-  const selectedChannel = channels.find((channel) => channel.value === platform);
-  const feeProfiles = selectedChannel?.feeProfiles ?? [];
-  const selectedFeeProfile =
-    feeProfiles.find((profile) => profile.id === feeProfileId) ??
-    feeProfiles.find((profile) => profile.isDefault) ??
-    feeProfiles[0];
+  const selectedChannel = useMemo(
+    () => channels.find((channel) => channel.value === platform),
+    [channels, platform],
+  );
+  const feeProfiles = useMemo(
+    () => selectedChannel?.feeProfiles ?? [],
+    [selectedChannel],
+  );
+  const selectedFeeProfile = useMemo(
+    () =>
+      feeProfiles.find((profile) => profile.id === feeProfileId) ??
+      feeProfiles.find((profile) => profile.isDefault) ??
+      feeProfiles[0],
+    [feeProfiles, feeProfileId],
+  );
 
   useEffect(() => {
     if (!platform || feeProfileId || !selectedFeeProfile) return;
@@ -154,22 +147,47 @@ export default function RecordSaleScreen() {
     description: profile.description,
   })), [feeProfiles]);
 
-  const sold = parseOptionalNumber(soldPrice) ?? 0;
-  const shipping = parseOptionalNumber(shippingCharged) ?? 0;
-  const revenue = sold + shipping;
-  const costOfGoods = selected?.costOfGoods ?? 0;
-  const totalFees =
-    (parseOptionalNumber(platformFees) ?? 0) +
-    (parseOptionalNumber(paymentFees) ?? 0) +
-    (parseOptionalNumber(shippingCost) ?? 0) +
-    (parseOptionalNumber(suppliesCost) ?? 0) +
-    (parseOptionalNumber(otherCosts) ?? 0);
-  const marketplaceNet = revenue - totalFees;
-  const trueNet = marketplaceNet - costOfGoods;
-  const taxOwed = taxRemitted ? 0 : parseOptionalNumber(salesTax) ?? 0;
-  const estimatedPlatformFees = selectedFeeProfile ? estimateRules(selectedFeeProfile.platformRules, revenue) : 0;
-  const estimatedPaymentFees = selectedFeeProfile ? estimateRules(selectedFeeProfile.paymentRules, revenue) : 0;
-  const canApplyEstimate = revenue > 0 && (estimatedPlatformFees > 0 || estimatedPaymentFees > 0);
+  const {
+    sold,
+    shipping,
+    revenue,
+    costOfGoods,
+    totalFees,
+    marketplaceNet,
+    trueNet,
+    taxOwed,
+    estimatedPlatformFees,
+    estimatedPaymentFees,
+    canApplyEstimate,
+  } = useMemo(
+    () =>
+      computeSaleMath({
+        soldPrice,
+        shippingCharged,
+        platformFees,
+        paymentFees,
+        shippingCost,
+        suppliesCost,
+        otherCosts,
+        salesTax,
+        taxRemitted,
+        costOfGoods: selected?.costOfGoods ?? 0,
+        feeProfile: selectedFeeProfile,
+      }),
+    [
+      soldPrice,
+      shippingCharged,
+      platformFees,
+      paymentFees,
+      shippingCost,
+      suppliesCost,
+      otherCosts,
+      salesTax,
+      taxRemitted,
+      selected?.costOfGoods,
+      selectedFeeProfile,
+    ],
+  );
   const costsFilled = [platformFees, paymentFees, shippingCost, suppliesCost, otherCosts].filter((value) => value.trim()).length;
   const identityFilled = [externalOrderId, buyerReference, buyerName, shippingCarrier, trackingNumber].filter((value) => value.trim()).length;
 
@@ -260,19 +278,19 @@ export default function RecordSaleScreen() {
       trackingNumber: trackingNumber.trim() || null,
     };
 
+    const idempotencyKey = compactId();
     try {
       setIsSaving(true);
       setError(null);
-      const sale = await ordersApi.recordSale(body, compactId());
+      const sale = await ordersApi.recordSale(body, idempotencyKey);
       haptics.success();
       router.replace(sale.orderId ? `/orders/${sale.orderId}` : '/(tabs)/orders');
     } catch (e) {
       // A sale recorded in the field is the most expensive thing this app captures — price, fees,
-      // buyer, tracking, all typed by hand. This screen had no offline handling at all, so any
-      // network failure threw the whole form away: the sale went unrecorded while the item still
-      // read as available. Keep it, the way inventory and comps already are.
+      // buyer, tracking, all typed by hand. Reuse the exact idempotency key so a timed-out online
+      // request that already landed cannot be recorded a second time when the queue drains.
       if (isWorthQueueing(e)) {
-        await enqueueOperation('RecordSale', '/api/sales', 'POST', body);
+        await enqueueOperation('RecordSale', '/api/sales', 'POST', body, idempotencyKey);
         haptics.warning();
         setQueuedNotice("Saved on this phone. It'll sync when you're back online.");
         return;
@@ -516,9 +534,12 @@ export default function RecordSaleScreen() {
         icon="cash-outline"
         size="lg"
         fullWidth
-        disabled={isSaving}
+        disabled={isSaving || Boolean(queuedNotice)}
         onPress={() => void save()}
       />
+      {queuedNotice ? (
+        <Button label="Back to orders" variant="secondary" fullWidth onPress={() => router.replace('/(tabs)/orders')} />
+      ) : null}
     </Screen>
   );
 }

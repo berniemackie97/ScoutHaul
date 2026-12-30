@@ -68,7 +68,7 @@ export function ItemFacts({ item, sale, listings, storeListing }: { item: Invent
         <div key={fact.label} className="bg-card min-w-0 p-4">
           <dt className="text-muted-foreground text-xs">{fact.label}</dt>
           <dd
-            className={`mt-1 truncate text-lg font-semibold ${
+            className={`mt-1 truncate text-lg font-semibold tabular-nums ${
               fact.tone === "bad" ? "text-destructive" : fact.tone === "warning" ? "text-warning" : ""
             }`}
           >

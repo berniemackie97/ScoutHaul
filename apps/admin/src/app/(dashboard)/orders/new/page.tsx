@@ -5,6 +5,7 @@ import { SaleCreator } from "./sale-creator";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Record a sale" };
 
 export default async function NewSalePage() {
   const refused = await refusal("/orders/new");

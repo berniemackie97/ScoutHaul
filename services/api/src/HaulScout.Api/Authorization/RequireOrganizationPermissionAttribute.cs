@@ -8,8 +8,10 @@ using HaulScout.Application.Security;
 namespace HaulScout.Api.Authorization;
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class RequireOrganizationPermissionAttribute(string permission) : Attribute, IAsyncAuthorizationFilter
+public sealed class RequireOrganizationPermissionAttribute(string permission) : Attribute, IAsyncAuthorizationFilter, IOrganizationGate
 {
+    public string? RequiredPermission => permission;
+
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         // Endpoints explicitly marked [AllowAnonymous] opt out of org-permission enforcement

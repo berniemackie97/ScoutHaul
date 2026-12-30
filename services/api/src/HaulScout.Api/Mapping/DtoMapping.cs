@@ -445,19 +445,6 @@ public static class DtoMapping
     private static DateTimeOffset? LastOrderAt(Customer item) =>
         item.Orders.Count > 0 ? item.Orders.Max(order => order.CreatedAt) : null;
 
-    public static CustomerSummaryDto ToSummaryDto(this Customer item) => new(
-        item.Id,
-        item.Email,
-        item.DisplayName,
-        item.Phone,
-        item.AcceptsMarketing,
-        item.StoreCreditBalance,
-        item.Orders.Count,
-        LifetimeSpend(item),
-        item.CreatedAt,
-        LastOrderAt(item),
-        item.ChannelIdentities.Select(identity => identity.Channel).Distinct().Order().ToList());
-
     public static CustomerDetailDto ToDetailDto(this Customer item) => new(
         item.Id,
         item.Email,

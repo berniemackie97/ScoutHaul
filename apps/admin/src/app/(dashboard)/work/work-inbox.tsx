@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { components } from "@overhaul/api-client";
 import { Card } from "@overhaul/ui";
 import { When } from "@/components/when";
@@ -13,15 +14,17 @@ type Task = components["schemas"]["WorkTaskDto"];
 /**
  * Lanes on the left, the lane's tasks in the middle, the open task's thread on the right. J and K move through the
  * lane, Enter opens the task's action — the keyboard path for a worker clearing a queue.
+ * On smaller screens the open task slides over the list instead of sitting below the whole lane stack.
  */
 export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: string }) {
+  const router = useRouter();
   const lanes = inbox.lanes ?? [];
   const firstBusy = lanes.find((lane) => (lane.tasks?.length ?? 0) > 0)?.key ?? lanes[0]?.key ?? "";
   const [laneKey, setLaneKey] = useState(lanes.some((lane) => lane.key === initialLane) ? initialLane! : firstBusy);
   const lane = lanes.find((entry) => entry.key === laneKey) ?? lanes[0];
-  // Finished here, so gone from the list before the server's refresh lands.
   const [done, setDone] = useState<Set<string>>(new Set());
   const [toast, setToast] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const tasks = useMemo(() => (lane?.tasks ?? []).filter((task) => !done.has(task.key ?? "")), [lane, done]);
   const [selectedKey, setSelectedKey] = useState<string | null>(tasks[0]?.key ?? null);
   const selected: Task | undefined = tasks.find((task) => task.key === selectedKey) ?? tasks[0];
@@ -38,8 +41,16 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
       } else if (event.key === "k" || event.key === "ArrowUp") {
         const previous = tasks[Math.max(0, index - 1)];
         if (previous) setSelectedKey(previous.key ?? null);
-      } else if (event.key === "Enter" && selected?.actionHref && selected.type !== "delist" && selected.type !== "listing-task") {
-        window.location.assign(selected.actionHref);
+      } else if (event.key === "Enter") {
+        if (!selected) return;
+        if (selected.actionHref && selected.type !== "delist" && selected.type !== "listing-task") {
+          router.push(selected.actionHref);
+        } else {
+          setSelectedKey(selected.key ?? null);
+          setSheetOpen(true);
+        }
+      } else if (event.key === "Escape") {
+        setSheetOpen(false);
       } else {
         return;
       }
@@ -47,7 +58,22 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tasks, selected]);
+  }, [tasks, selected, router]);
+
+  const detail = selected ? (
+    <TaskDetail
+      key={selected.key}
+      task={selected}
+      onDone={(message) => {
+        const index = tasks.findIndex((task) => task.key === selected.key);
+        const next = tasks[index + 1] ?? tasks[index - 1];
+        setDone(new Set(done).add(selected.key ?? ""));
+        setSelectedKey(next?.key ?? null);
+        setToast(message);
+        setSheetOpen(false);
+      }}
+    />
+  ) : null;
 
   return (
     <div className="space-y-4">
@@ -81,8 +107,9 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
                 onClick={() => {
                   setLaneKey(entry.key ?? "");
                   setSelectedKey(entry.tasks?.[0]?.key ?? null);
+                  setSheetOpen(false);
                 }}
-                className={`flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors ${
+                className={`flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted"
                 }`}
               >
@@ -111,8 +138,11 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
                     <button
                       type="button"
                       aria-current={active}
-                      onClick={() => setSelectedKey(task.key ?? null)}
-                      className={`bg-card flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors ${
+                      onClick={() => {
+                        setSelectedKey(task.key ?? null);
+                        setSheetOpen(true);
+                      }}
+                      className={`bg-card flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         active ? "border-copper ring-copper/25 ring-2" : "hover:bg-muted/40"
                       }`}
                     >
@@ -131,27 +161,35 @@ export function WorkInbox({ inbox, initialLane }: { inbox: Inbox; initialLane?: 
           )}
         </section>
 
-        <aside aria-label="Task" className="space-y-3">
+        <aside aria-label="Task" className="hidden space-y-3 lg:block">
           {toast && (
             <p role="status" className="bg-primary text-primary-foreground rounded-md px-3 py-2 text-sm">
               {toast}
             </p>
           )}
-          {selected ? (
-            <TaskDetail
-              key={selected.key}
-              task={selected}
-              onDone={(message) => {
-                const index = tasks.findIndex((task) => task.key === selected.key);
-                const next = tasks[index + 1] ?? tasks[index - 1];
-                setDone(new Set(done).add(selected.key ?? ""));
-                setSelectedKey(next?.key ?? null);
-                setToast(message);
-              }}
-            />
-          ) : null}
+          {detail}
         </aside>
       </div>
+
+      {sheetOpen && selected ? (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Task detail">
+          <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close task" onClick={() => setSheetOpen(false)} />
+          <div className="bg-background absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-lg border p-4 shadow-lg">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-semibold">Task</p>
+              <button type="button" className="text-muted-foreground hover:text-foreground text-sm" onClick={() => setSheetOpen(false)}>
+                Close
+              </button>
+            </div>
+            {toast && (
+              <p role="status" className="bg-primary text-primary-foreground mb-3 rounded-md px-3 py-2 text-sm">
+                {toast}
+              </p>
+            )}
+            {detail}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

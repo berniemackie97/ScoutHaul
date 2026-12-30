@@ -26,8 +26,7 @@ public sealed class PhotoMetadataRepairQueryTests(PostgresFixture postgres)
                     OrganizationId = organizationId,
                     InventoryItemId = item.Id,
                     ContentType = "image/jpeg",
-                    OriginalBytes = [2],
-                    ThumbnailBytes = [2]
+                    Content = new() { OriginalBytes = [2], ThumbnailBytes = [2] }
                 },
                 new InventoryPhoto
                 {
@@ -35,8 +34,7 @@ public sealed class PhotoMetadataRepairQueryTests(PostgresFixture postgres)
                     OrganizationId = organizationId,
                     InventoryItemId = item.Id,
                     ContentType = "image/jpeg",
-                    OriginalBytes = [1],
-                    ThumbnailBytes = [1]
+                    Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] }
                 });
             await seed.SaveChangesAsync();
         }

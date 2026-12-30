@@ -13,6 +13,6 @@ internal static class OrdersServiceFactory
     {
         assembler ??= new OrderAssembler(db, currentUser);
         SaleTransitionWorkflowService transitions = new(db, currentUser, assembler, new SaleFinancialStateService(db, currentUser));
-        return new OrdersWorkflowService(db, currentUser, assembler, new SaleTransitionCanceller(transitions), new EfUnitOfWork(db));
+        return new OrdersWorkflowService(db, currentUser, assembler, new SaleTransitionCanceller(transitions), new SaleQueryService(db, currentUser), new EfUnitOfWork(db));
     }
 }

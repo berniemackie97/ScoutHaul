@@ -34,11 +34,11 @@ const nextConfig: NextConfig = {
     // original) with a year-long immutable cache. Running them through Vercel's optimizer added nothing, and when the
     // account's optimization quota ran out it answered 402 and every photo not already cached went blank.
     unoptimized: true,
+    // Only hosts the storefront actually serves images from (API + R2). Unsplash/placehold
+    // patterns were removed after grep confirmed zero usages under apps/storefront/.
     remotePatterns: [
       { protocol: "https", hostname: apiHost },
       { protocol: "https", hostname: "**.r2.cloudflarestorage.com" },
-      { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "placehold.co" },
     ],
   },
   async headers() {

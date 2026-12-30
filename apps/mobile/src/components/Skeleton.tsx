@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View, ViewStyle } from 'react-native';
 import { radius, spacing } from './theme';
 import { useColors } from '../context/ThemeContext';
@@ -12,7 +12,7 @@ type SkeletonProps = {
 
 function SkeletonBlock({ width = '100%', height = 16, borderRadius: br = radius.sm, style }: SkeletonProps) {
   const c = useColors();
-  const anim = useRef(new Animated.Value(0.3)).current;
+  const [anim] = useState(() => new Animated.Value(0.3));
 
   useEffect(() => {
     const loop = Animated.loop(

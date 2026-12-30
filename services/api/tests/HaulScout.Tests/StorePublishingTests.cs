@@ -54,8 +54,7 @@ public class StorePublishingTests
     private static InventoryPhoto NewPhoto() => new()
     {
         ContentType = "image/jpeg",
-        OriginalBytes = [1],
-        ThumbnailBytes = [1],
+        Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] },
     };
 
     private static PublishListingRequest Publish(Guid itemId, decimal price = 49.99m) =>
@@ -159,8 +158,7 @@ public class StorePublishingTests
             OrganizationId = org,
             InventoryItemId = item.Id,
             ContentType = "image/jpeg",
-            OriginalBytes = [1],
-            ThumbnailBytes = [1],
+            Content = new() { OriginalBytes = [1], ThumbnailBytes = [1] },
         });
         await db.SaveChangesAsync();
 

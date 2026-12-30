@@ -9,6 +9,7 @@ import { getApiClient } from "@/lib/api";
 import { refusal } from "@/lib/page-access";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Consignments" };
 
 /**
  * Stock held on someone else's behalf.

@@ -6,9 +6,9 @@ const columns = [
     heading: "Shop",
     links: [
       { name: "All products", href: "/products" },
-      { name: "Furniture", href: "/categories/furniture" },
-      { name: "Electronics", href: "/categories/electronics" },
-      { name: "Collectibles", href: "/categories/collectibles" },
+      { name: "Furniture", href: "/products?category=furniture" },
+      { name: "Electronics", href: "/products?category=electronics" },
+      { name: "Collectibles", href: "/products?category=collectibles" },
     ],
   },
   {
@@ -54,7 +54,7 @@ export function Footer() {
             </p>
             <a
               href="mailto:overhaultradingco@gmail.com"
-              className="inline-block font-mono text-[11px] lowercase tracking-[0.06em] text-background/55 transition-colors hover:text-copper"
+              className="inline-block font-mono text-[11px] lowercase tracking-[0.06em] text-background/55 transition-colors hover:text-copper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
             >
               overhaultradingco@gmail.com
             </a>
@@ -66,7 +66,7 @@ export function Footer() {
               <ul className="mt-4 space-y-2.5">
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-background/65 transition-colors hover:text-background">
+                    <Link href={link.href} className="text-sm text-background/65 transition-colors hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper">
                       {link.name}
                     </Link>
                   </li>

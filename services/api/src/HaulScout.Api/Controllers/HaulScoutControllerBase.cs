@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using HaulScout.Application.Common;
+using HaulScout.Application.Inventory;
 
 namespace HaulScout.Api.Controllers;
 
@@ -84,6 +86,31 @@ public abstract class HaulScoutControllerBase : ControllerBase
     /// <summary>A refusal whose status the caller decides — upstream failures that map to 429/502/503.</summary>
     protected ObjectResult Refused(int status, string title, string detail, string code) =>
         Failure(status, title, detail, code);
+
+    /// <summary>
+    /// Sends a photo the caller may see, or a 304 when they already hold the current copy — decided from its version,
+    /// before any image is loaded. <paramref name="cacheControl"/> must keep <c>no-cache</c>: copies are revalidated on
+    /// every use, so one the caller may no longer see stops showing on the next request.
+    /// </summary>
+    protected async Task<IActionResult> ServePhotoAsync(ServedPhoto? found, string cacheControl, CancellationToken cancellationToken)
+    {
+        if (found is null)
+        {
+            return Missing();
+        }
+
+        EntityTagHeaderValue entityTag = new($"\"{found.Tag}\"");
+        bool held = Request.GetTypedHeaders().IfNoneMatch.Any(candidate => candidate.Compare(entityTag, useStrongComparison: false));
+        PhotoBytes? photo = held ? null : await found.ReadAsync(cancellationToken);
+        if (!held && photo is null)
+        {
+            return Missing();
+        }
+
+        Response.Headers.CacheControl = cacheControl;
+        Response.Headers.ETag = entityTag.ToString();
+        return photo is null ? StatusCode(StatusCodes.Status304NotModified) : File(photo.Bytes, photo.ContentType);
+    }
 
     /// <summary>
     /// One shape for every failure. `code` rides in the extensions, which ASP.NET serializes at the

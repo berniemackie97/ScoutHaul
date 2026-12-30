@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { Badge, Button, Card, Notice, formatCurrency } from "@overhaul/ui";
+import { Fragment, useState, useTransition } from "react";
+import { Badge, Button, Notice, formatCurrency } from "@overhaul/ui";
+import { ItemPhoto } from "@/components/item-photo";
 import { safely, type ActionOutcome } from "@/lib/safe-action";
 import { approveListings, decideCoverage } from "@/features/coverage/actions";
 import { cellLabel, cellOn, gapTargets, isOpenGap, type CoverageAccount, type CoverageItem, type CoverageTarget } from "@/features/coverage/coverage-model";
@@ -10,7 +11,7 @@ import { ListingChange } from "@/features/coverage/listing-change";
 
 /**
  * One account at a time can be worked in bulk; across all of them each item shows every account and opens the one
- * chosen in place.
+ * chosen in place. The list is a dense table so a page of gaps can be scanned without a card per item.
  */
 export function CoverageBoard({ accounts, items, accountId, search }: { accounts: CoverageAccount[]; items: CoverageItem[]; accountId?: string; search?: string }) {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -49,7 +50,7 @@ export function CoverageBoard({ accounts, items, accountId, search }: { accounts
               key={entry.id ?? "all"}
               href={href(entry.id)}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-sm ${active ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              className={`focus-visible:ring-ring inline-flex min-h-9 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 ${active ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
             >
               {entry.displayName}
               {entry.missingCount !== undefined && <span className="tabular-nums opacity-75">{entry.missingCount}</span>}
@@ -59,7 +60,7 @@ export function CoverageBoard({ accounts, items, accountId, search }: { accounts
       </nav>
 
       {account && choosable.length > 0 && (
-        <div className="bg-card sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border p-3">
+        <div className="bg-card sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border p-3">
           <label className="flex min-h-9 items-center gap-2 px-1 text-sm">
             <input
               type="checkbox"
@@ -87,70 +88,89 @@ export function CoverageBoard({ accounts, items, accountId, search }: { accounts
       )}
       {outcome && <Notice tone={outcome.ok ? "success" : "destructive"}>{outcome.message}</Notice>}
 
-      <ul className="space-y-2">
-        {items.map((item) => {
-          const id = item.id ?? "";
-          const openAccount = opened?.item === id ? accounts.find((entry) => entry.id === opened.account) : undefined;
-          const openCell = openAccount ? cellOn(item, openAccount.id) : undefined;
-          return (
-            <li key={id}>
-              <Card className="p-4">
-                <div className="flex items-start gap-3">
-                  {choosable.some((entry) => entry.id === item.id) && (
-                    <input type="checkbox" className="mt-1" aria-label={`Choose ${item.title}`} checked={chosen.has(id)} onChange={() => toggle(id)} />
-                  )}
-                  {item.thumbnailUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.thumbnailUrl} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded object-cover" />
-                  ) : (
-                    <span className="bg-muted h-12 w-12 shrink-0 rounded" aria-hidden />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <Link href={`/inventory/${id}?tab=channels`} className="truncate text-sm font-medium hover:underline">
-                        {item.title}
-                      </Link>
-                      <span className="text-sm tabular-nums">{formatCurrency(item.price ?? 0)}</span>
-                    </div>
-                    {(item.blockers?.length ?? 0) > 0 && <p className="text-warning mt-1 text-xs">Not ready to post: {item.blockers!.join(" ")}</p>}
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+      {items.length > 0 ? (
+        <div className="bg-card overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-muted-foreground border-b text-left text-xs uppercase tracking-wide">
+              <tr>
+                {account ? <th className="w-10 px-3 py-2" /> : null}
+                <th className="px-3 py-2 font-medium">Item</th>
+                <th className="px-3 py-2 text-right font-medium">Price</th>
+                {accounts.map((entry) => (
+                  <th key={entry.id} className="px-3 py-2 font-medium">{entry.displayName}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {items.map((item) => {
+                const id = item.id ?? "";
+                const openAccount = opened?.item === id ? accounts.find((entry) => entry.id === opened.account) : undefined;
+                const openCell = openAccount ? cellOn(item, openAccount.id) : undefined;
+                const canChoose = choosable.some((entry) => entry.id === item.id);
+                return (
+                  <Fragment key={id}>
+                    <tr className="hover:bg-muted/30">
+                      {account ? (
+                        <td className="px-3 py-2">
+                          {canChoose ? (
+                            <input type="checkbox" aria-label={`Choose ${item.title}`} checked={chosen.has(id)} onChange={() => toggle(id)} />
+                          ) : null}
+                        </td>
+                      ) : null}
+                      <td className="px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <ItemPhoto src={item.thumbnailUrl} width={40} height={40} className="rounded" />
+                          <div className="min-w-0">
+                            <Link href={`/inventory/${id}?tab=channels`} className="block truncate font-medium hover:underline">
+                              {item.title}
+                            </Link>
+                            {(item.blockers?.length ?? 0) > 0 && (
+                              <p className="text-warning truncate text-xs">Not ready to post: {item.blockers!.join(" ")}</p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatCurrency(item.price ?? 0)}</td>
                       {accounts.map((entry) => {
                         const cell = cellOn(item, entry.id);
-                        if (!cell) return null;
+                        if (!cell) return <td key={entry.id} className="text-muted-foreground px-3 py-2">—</td>;
                         const label = cellLabel(cell);
                         const active = openAccount?.id === entry.id;
                         return (
-                          <button
-                            key={entry.id}
-                            type="button"
-                            aria-expanded={active}
-                            onClick={() => setOpened(active ? null : { item: id, account: entry.id ?? "" })}
-                            className={`rounded-full ${active ? "ring-copper/40 ring-2" : ""}`}
-                          >
-                            <Badge variant={label.tone}>
-                              {entry.displayName} · {label.text}
-                            </Badge>
-                          </button>
+                          <td key={entry.id} className="px-3 py-2">
+                            <button
+                              type="button"
+                              aria-expanded={active}
+                              onClick={() => setOpened(active ? null : { item: id, account: entry.id ?? "" })}
+                              className={`rounded-full ${active ? "ring-copper/40 ring-2" : ""}`}
+                            >
+                              <Badge variant={label.tone}>{label.text}</Badge>
+                            </button>
+                          </td>
                         );
                       })}
-                    </div>
-                    {openAccount && openCell && (
-                      <ListingChange
-                        key={`${id}:${openAccount.id}`}
-                        itemId={id}
-                        accountId={openAccount.id ?? ""}
-                        channel={openAccount.channel ?? ""}
-                        cell={openCell}
-                        price={openCell.price ?? item.price ?? 0}
-                      />
-                    )}
-                  </div>
-                </div>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
+                    </tr>
+                    {openAccount && openCell ? (
+                      <tr>
+                        <td colSpan={(account ? 3 : 2) + accounts.length} className="bg-muted/20 px-4 py-3">
+                          <ListingChange
+                            key={`${id}:${openAccount.id}`}
+                            itemId={id}
+                            accountId={openAccount.id ?? ""}
+                            channel={openAccount.channel ?? ""}
+                            cell={openCell}
+                            price={openCell.price ?? item.price ?? 0}
+                          />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </div>
   );
 }

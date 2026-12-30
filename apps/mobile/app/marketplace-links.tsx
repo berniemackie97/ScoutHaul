@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '../src/api';
 import { Button } from '../src/components/Button';
@@ -34,7 +34,7 @@ export default function MarketplaceLinksScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeQuery, setActiveQuery] = useState('');
 
-  async function loadLinks(q = query) {
+  const loadLinks = useCallback(async (q: string) => {
     if (!q.trim()) {
       setError('Enter search terms.');
       return;
@@ -50,13 +50,13 @@ export default function MarketplaceLinksScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     if (params.query) {
       void loadLinks(params.query);
     }
-  }, [params.query]);
+  }, [params.query, loadLinks]);
 
   const hasBarcode = params.barcode && params.barcode !== query && params.barcode !== activeQuery;
 
@@ -76,7 +76,7 @@ export default function MarketplaceLinksScreen() {
           icon="link-outline"
           fullWidth
           disabled={isLoading}
-          onPress={() => void loadLinks()}
+          onPress={() => void loadLinks(query)}
         />
         {hasBarcode ? (
           <Button

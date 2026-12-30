@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Input } from "@overhaul/ui";
 import { ago, type SyncAgent } from "@/features/sync/sync-model";
+import { useConfirm } from "@/components/confirm-dialog";
 import { disconnectBrowser, renameBrowser, type SyncActionResult } from "../actions";
 
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -15,6 +16,7 @@ export function BrowserList({ agents }: { agents: SyncAgent[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
   const now = new Date();
+  const { confirm, dialog } = useConfirm();
 
   const live = agents.filter((agent) => !agent.revoked);
   const gone = agents.filter((agent) => agent.revoked);
@@ -30,6 +32,7 @@ export function BrowserList({ agents }: { agents: SyncAgent[] }) {
 
   return (
     <section aria-labelledby="browsers-heading" className="space-y-3">
+      {dialog}
       <h2 id="browsers-heading" className="text-sm font-semibold">Paired browsers</h2>
       <div aria-live="polite">
         {message ? <p className={`text-sm ${message.ok ? "text-success" : "text-destructive"}`}>{message.message}</p> : null}
@@ -109,10 +112,14 @@ export function BrowserList({ agents }: { agents: SyncAgent[] }) {
                     size="sm"
                     className="text-destructive"
                     disabled={pending}
-                    onClick={() => {
-                      if (window.confirm(`Disconnect ${agent.name}? Its token stops working immediately, and anything it is running stops.`)) {
-                        run(() => disconnectBrowser(agent.id!));
-                      }
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `Disconnect ${agent.name}?`,
+                        description: "Its token stops working immediately, and anything it is running stops.",
+                        confirmLabel: "Disconnect",
+                        destructive: true,
+                      });
+                      if (ok) run(() => disconnectBrowser(agent.id!));
                     }}
                   >
                     Disconnect

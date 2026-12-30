@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef } from 'react';
+import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { radius, spacing } from './theme';
@@ -33,7 +33,7 @@ export function Button({
 }: ButtonProps) {
   const c = useColors();
   const haptics = useHaptics();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   const isSolid = variant === 'primary' || variant === 'danger';
   const iconColor = isSolid ? c.textInverse : c.primary;
