@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "sync@overhaultrading.com": {
+      "updates": [
+        {
+          "version": "0.6.0",
+          "update_link": "https://github.com/berniemackie97/ScoutHaul/releases/download/extension-v0.6.0/haulscout-sync-0.6.0-signed.xpi",
+          "update_hash": "sha256:8a35785bf30ca5228f2335bf0a8e46e602c00b8d638bdf9096292e72c7ce0389",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "142.0"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
