@@ -128,6 +128,7 @@ public sealed class SyncIssueCodesTests
     [InlineData("This sale's receipt did not load in time; the next scan reads it.", false, "PARTIAL_SCAN")]
     [InlineData("A listing's id or price could not be read.", true, "REJECTED")]
     [InlineData("A sale in Vinted's order list has no id.", false, "FIELD_MISSING")]
+    [InlineData("eBay's ledger shows a refund on this order. Refunds are applied from the order report import for now.", false, "REFUND_IMPORT_REQUIRED")]
     [InlineData("eBay's ledger shows fees below nothing for this order, so its fees are left pending.", false, "ORDER_AMOUNTS")]
     [InlineData("The order total could not be read, so its sales tax is recorded as none.", false, "ORDER_AMOUNTS")]
     [InlineData("Something odd.", false, "OTHER")]

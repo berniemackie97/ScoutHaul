@@ -49,6 +49,7 @@ export interface Receipt {
   total: number | null;
   paidOut: boolean;
   buyerShipping: number | null;
+  buyerTax?: number | null;
   products: ReceiptProduct[];
 }
 
@@ -124,6 +125,8 @@ export function readReceipt(html: string): Receipt | null {
     }
   }
 
+  const joined = texts.join(" ");
+  const buyerTaxMatch = /(?:Buyer paid\s+(US\$[\d,.]+)\s+(?:(?:for|in)\s+)?(?:state\s+|local\s+)?(?:sales\s+)?tax|(?:State\s+|Sales\s+)?tax[:\s]+(US\$[\d,.]+))/i.exec(joined);
   return {
     // The avatar's initials sit where a name would be when the buyer gave none.
     buyerName: name && !/^[A-Z]{1,3}$/.test(name) ? name : null,
@@ -135,7 +138,8 @@ export function readReceipt(html: string): Receipt | null {
     fees,
     total: money(table.find(([label]) => /^Total$/i.test(label))?.[1] ?? ""),
     paidOut: /sent to your bank account/i.test(aside),
-    buyerShipping: money(/Buyer paid (US\$[\d,.]+) for shipping/i.exec(texts.join(" "))?.[1] ?? ""),
+    buyerShipping: money(/Buyer paid (US\$[\d,.]+) for shipping/i.exec(joined)?.[1] ?? ""),
+    buyerTax: money(buyerTaxMatch?.[1] ?? buyerTaxMatch?.[2] ?? ""),
     products: products(aside),
   };
 }
@@ -165,7 +169,7 @@ export function fulfillment(status: string | null): FulfillmentStage {
     return "Delivered";
   }
 
-  if (/shipped|in transit/i.test(status)) {
+  if (/shipped|in transit|on its way/i.test(status)) {
     return "Shipped";
   }
 
@@ -200,7 +204,11 @@ export function toIngestOrder(row: SoldRow, receipt: Receipt): { order: IngestOr
 
   const fees = cents(Object.values(receipt.fees).reduce((sum, fee) => sum + fee, 0));
   const shipping = receipt.buyerShipping ?? 0;
-  const depopShipping = row.method !== null && /depop shipping/i.test(row.method);
+  // Depop's prepaid shipping label is funded directly from buyer shipping (payout = items - fees).
+  // Detect both by method label and by exact receipt payout math so buyer shipping never shows as payout variance.
+  const depopShipping =
+    (row.method !== null && /(?:depop\s*shipping|ship\s*with\s*depop)/i.test(row.method))
+    || (shipping > 0 && receipt.total !== null && Math.abs(receipt.total - cents(itemsPrice - fees)) <= 0.02);
   const delivered = dayOf(receipt.deliveredOn);
   const status = receipt.status ?? row.status;
   const issues: RunIssue[] = row.items > receipt.products.length
@@ -214,7 +222,7 @@ export function toIngestOrder(row: SoldRow, receipt: Receipt): { order: IngestOr
       orderedOnDayOnly: true,
       itemsSubtotal: itemsPrice,
       shippingCharged: shipping,
-      taxCollected: null,
+      taxCollected: receipt.buyerTax ?? null,
       taxRemittedByPlatform: true,
       feeTotal: fees,
       shippingCost: depopShipping ? shipping : null,

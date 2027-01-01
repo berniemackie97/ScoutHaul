@@ -347,9 +347,30 @@ public sealed class PlatformOrderIngestionService(
         order.TaxRemittedByPlatform = input.TaxRemittedByPlatform;
         order.FeeBreakdownJson = Text.TrimToNull(input.FeeBreakdownJson) ?? order.FeeBreakdownJson;
         order.Carrier = Text.Fit(input.Carrier, PlatformOrder.Limits.Carrier) ?? order.Carrier;
-        order.TrackingNumber = Text.TrimToNull(input.TrackingNumber) ?? order.TrackingNumber;
+        string? cleanedIncomingTracking = CleanTracking(input.TrackingNumber);
+        string? existingTracking = CleanTracking(order.TrackingNumber);
+        order.TrackingNumber = cleanedIncomingTracking ?? existingTracking;
         order.RawJson = Text.TrimToNull(input.RawJson) ?? order.RawJson;
         order.ScrapedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static string? CleanTracking(string? raw)
+    {
+        string? trimmed = Text.TrimToNull(raw);
+        if (trimmed is null)
+        {
+            return null;
+        }
+
+        // Guard against UI button labels (e.g. eBay Seller Hub's "+ Add tracking") ever landing as tracking numbers.
+        if (trimmed.StartsWith('+')
+            || trimmed.Contains("add tracking", StringComparison.OrdinalIgnoreCase)
+            || (trimmed.Contains(' ') && !trimmed.Any(char.IsDigit)))
+        {
+            return null;
+        }
+
+        return trimmed;
     }
 
     private void ReplaceLines(PlatformOrder order, IReadOnlyList<LineFacts> lines, bool preserveExistingMappings)
@@ -406,12 +427,20 @@ public sealed class PlatformOrderIngestionService(
         }
 
         int setAside = 0;
+        bool trackingCleaned = false;
         List<string> stillRecorded = [];
         foreach (PlatformOrder order in await store.ListImportedOrdersByExternalIdsAsync(currentUser.OrganizationId, keys, cancellationToken))
         {
             if (order.Platform != channel)
             {
                 continue;
+            }
+
+            string? cleanedTracking = CleanTracking(order.TrackingNumber);
+            if (order.TrackingNumber != cleanedTracking)
+            {
+                order.TrackingNumber = cleanedTracking;
+                trackingCleaned = true;
             }
 
             if (order.Status == PlatformOrderStatus.Imported
@@ -430,7 +459,7 @@ public sealed class PlatformOrderIngestionService(
             }
         }
 
-        if (setAside > 0 || stillRecorded.Count > 0)
+        if (setAside > 0 || stillRecorded.Count > 0 || trackingCleaned)
         {
             await store.SaveChangesAsync(cancellationToken);
         }

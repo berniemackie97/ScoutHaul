@@ -207,10 +207,25 @@ public sealed class EfPlatformOrderStore(
             platformOrder.ShipToCountry,
             platformOrder.PaidAt,
             platformOrder.ShippedAt,
-            platformOrder.DeliveredAt);
+            platformOrder.DeliveredAt,
+            platformOrder.FulfillmentStage);
 
     public async Task<bool> TryClaimCancellationDecisionAsync(PlatformOrder order, CancellationToken cancellationToken)
     {
+        if (!db.Database.IsRelational())
+        {
+            PlatformOrder? tracked = await db.PlatformOrders.SingleOrDefaultAsync(
+                candidate => candidate.Id == order.Id && candidate.OrganizationId == order.OrganizationId,
+                cancellationToken);
+            if (tracked is null)
+            {
+                return false;
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+
         // Conditional on the row still being undecided, so two operators answering at once cannot both win.
         int claimed = await db.PlatformOrders
             .Where(candidate => candidate.Id == order.Id
@@ -236,13 +251,27 @@ public sealed class EfPlatformOrderStore(
             .Take(take)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Guid>> ListLiveSaleIdsInGroupAsync(Guid organizationId, Guid saleGroupId, CancellationToken cancellationToken) =>
-        await db.Sales
+    public async Task<IReadOnlyList<Guid>> ListLiveSaleIdsInGroupAsync(
+        Guid organizationId,
+        Guid saleGroupId,
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? inventoryItemIds = null)
+    {
+        IQueryable<Sale> query = db.Sales
             .Where(sale => sale.OrganizationId == organizationId
-                && sale.SaleGroupId == saleGroupId
-                && sale.Status != SaleStatus.Cancelled)
+                && (sale.OrderId == saleGroupId || sale.SaleGroupId == saleGroupId)
+                && sale.Status != SaleStatus.Cancelled);
+
+        if (inventoryItemIds is { Count: > 0 })
+        {
+            Guid[] scopedIds = inventoryItemIds.Distinct().ToArray();
+            query = query.Where(sale => scopedIds.Contains(sale.InventoryItemId));
+        }
+
+        return await query
             .Select(sale => sale.Id)
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<Sale>> ListExistingSalesForReconciliationAsync(
         Guid organizationId,
@@ -447,6 +476,8 @@ public sealed class EfPlatformOrderStore(
     public void AddSaleCorrection(SaleCorrection correction) => db.SaleCorrections.Add(correction);
 
     public void AddRefund(Refund refund) => db.Refunds.Add(refund);
+
+    public void AddExpense(Expense expense) => db.Expenses.Add(expense);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

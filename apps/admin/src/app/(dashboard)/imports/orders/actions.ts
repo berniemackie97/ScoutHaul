@@ -133,21 +133,47 @@ export async function resolveCancellation(
   const orderId = formData.get("orderId");
   const outcome = formData.get("outcome");
   const note = formData.get("note");
+  const feeRaw = formData.get("nonRefundableFee");
+  const restockRaw = formData.get("restockInventory");
   if (typeof orderId !== "string" || !orderId) return { ok: false, message: "Missing order." };
   if (outcome !== "Reversed" && outcome !== "Kept") return { ok: false, message: "Choose whether the sale is reversed or kept." };
+
+  const restockInventory = restockRaw !== "false";
+
+  let nonRefundableFee: number | undefined;
+  if (typeof feeRaw === "string" && feeRaw.trim() !== "") {
+    const parsed = Number(feeRaw.trim());
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10_000) {
+      return { ok: false, message: "Enter a valid non-refundable fee amount." };
+    }
+    if (parsed > 0) nonRefundableFee = parsed;
+  }
 
   const api = await getApiClient();
   const result = await api.POST("/api/platform-orders/{id}/cancellation", {
     params: { path: { id: orderId } },
-    body: { outcome, note: typeof note === "string" && note.trim() ? note.trim() : undefined },
+    body: {
+      outcome,
+      note: typeof note === "string" && note.trim() ? note.trim() : undefined,
+      nonRefundableFee: outcome === "Reversed" ? nonRefundableFee : undefined,
+      restockInventory: outcome === "Reversed" ? restockInventory : undefined,
+    },
   });
   if (!result.data) return { ok: false, message: errorMessage(result.error, "That cancellation could not be settled.") };
 
   revalidatePath("/imports/orders");
+  revalidatePath("/orders");
+  revalidatePath("/inventory");
+  revalidatePath("/sync");
   return {
     ok: true,
     message: outcome === "Reversed"
-      ? "Sale reversed. The item is back in stock."
+      ? [
+          restockInventory
+            ? "Sale reversed and item restocked (unless owned by another live sale)."
+            : "Sale reversed; inventory left out of stock.",
+          nonRefundableFee ? `Recorded $${nonRefundableFee.toFixed(2)} non-refundable fee as an expense.` : null,
+        ].filter(Boolean).join(" ")
       : "Sale kept, with your reason on the order.",
   };
 }

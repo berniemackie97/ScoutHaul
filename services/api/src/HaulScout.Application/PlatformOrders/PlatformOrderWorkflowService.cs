@@ -196,6 +196,23 @@ public sealed class PlatformOrderWorkflowService(
                 .ThenByDescending(sale => sale.SoldAt)
                 .First());
 
+        // Never silently hijack or overwrite a live sale that already belongs to a different external marketplace order
+        // (e.g. a canceled eBay order trying to overwrite a legitimate Poshmark sale of the same inventory item).
+        foreach (InventoryItem candidateItem in items)
+        {
+            if (saleByItem.TryGetValue(candidateItem.Id, out Sale? existingSale)
+                && !ReleasedInventoryStatuses.Contains(existingSale.Status)
+                && existingSale.Order is not null
+                && !string.IsNullOrWhiteSpace(existingSale.Order.ExternalOrderId)
+                && !(string.Equals(existingSale.Order.Channel, order.Platform, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(existingSale.Order.ExternalOrderId, order.ExternalOrderId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return AppResult<PlatformOrderReconcileResultDto>.Conflict(
+                    $"Item \"{candidateItem.Title}\" already has a live sale on {existingSale.Order.Channel} order {existingSale.Order.ExternalOrderId}. "
+                    + $"Reverse or cancel that sale before matching it to {order.Platform} order {order.ExternalOrderId}, or ignore this order if it was cancelled.");
+            }
+        }
+
         List<BundledSaleItemAllocation> allocationInputs = order.Lines
             .Select(line => new BundledSaleItemAllocation(mapByLine[line.Id], line.UnitPrice * line.Quantity, 0))
             .ToList();

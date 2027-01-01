@@ -4,7 +4,7 @@ import { memoryInMap } from "../../test/memory";
 import { AdapterError, type MarketplaceContext, type PageResponse, type Session } from "../types";
 import { ebayAdapter, salesFrom } from ".";
 import { readLedgerPage } from "./ledger";
-import { readOrdersPage, toIngestOrder } from "./orders";
+import { cleanTracking, isCancelledOrder, readOrdersPage, toIngestOrder } from "./orders";
 
 const now = new Date("2026-09-18T20:00:00Z");
 const seller: Session = { signedIn: true, username: "overhaultradingcompany", marketplaceUserId: null };
@@ -427,5 +427,59 @@ describe("the eBay adapter", () => {
     expect(await kind(throttled)).toBe("RateLimited");
     expect(await kind(`<html>${"a redesigned seller page ".repeat(8000)}</html>`)).toBe("SiteChanged");
     expect(await kind("<html><title>Something went wrong</title></html>")).toBe("Error");
+  });
+
+  it("strips Seller Hub '+ Add tracking' button placeholders and routes full cancellations to cancelledOrderIds without touching partial refunds", async () => {
+    expect(cleanTracking("+ Add tracking")).toBeNull();
+    expect(cleanTracking("Add tracking")).toBeNull();
+    expect(cleanTracking("9400100000000000000000")).toBe("9400100000000000000000");
+
+    expect(isCancelledOrder({ status: "Canceled", subStatus: "Canceled on Dec 1" })).toBe(true);
+    expect(isCancelledOrder({ status: "Cancellation requested", subStatus: "Buyer requested cancellation" })).toBe(false);
+    expect(isCancelledOrder({ status: "Shipped", subStatus: "Partially refunded" })).toBe(false);
+
+    const canceled: FixtureOrder = {
+      orderId: "23-15482-63246",
+      created: ["Sep 18", "12:48am PDT"],
+      status: "Canceled",
+      soldFor: "$8.00",
+      shipping: "+$6.73",
+      total: "$0.00",
+      lines: [{ listingId: "377273002938", title: "Canceled Jacket", price: "$8.00", tracking: "+ Add tracking" }],
+    };
+    const partialRefund: FixtureOrder = {
+      orderId: "26-15152-72360",
+      created: ["Sep 18", "12:48am PDT"],
+      status: "Delivered",
+      subStatus: "Partially refunded",
+      soldFor: "$20.00",
+      shipping: "+$6.99",
+      total: "$28.95",
+      lines: [{ listingId: "377273002938", title: "Sports Game Lot of 4", price: "$20.00", tracking: "+ Add tracking" }],
+    };
+    const refundLedger = ledgerPage([
+      { type: "ORDER", amount: "$26.99", net: "$22.91", description: ["Order 26-15152-72360", "Sports Game Lot of 4"] },
+      { type: "REFUND", amount: "-$5.00", net: "-$5.00", description: ["Refund for order 26-15152-72360"] },
+      { type: "REFUND", amount: "-$15.49", net: "-$15.49", description: ["Refund for order 23-15482-63246"] },
+    ]);
+
+    const scan = await ebayAdapter.scanSales(
+      context({
+        "/sh/ord/": ordersPage([canceled, partialRefund], 2),
+        "/mes/transactionlist": refundLedger,
+      }),
+      { from: null, cursor: null },
+      seller,
+    );
+
+    expect(scan.cancelledOrderIds).toEqual(["23-15482-63246"]);
+    expect(scan.orders.map((order) => order.externalOrderId)).toEqual(["26-15152-72360"]);
+    expect(scan.orders[0]!.trackingNumber).toBeNull();
+    expect(scan.issues).toEqual([
+      expect.objectContaining({
+        code: "REFUND_IMPORT_REQUIRED",
+        externalReference: "26-15152-72360",
+      }),
+    ]);
   });
 });

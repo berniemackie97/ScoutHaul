@@ -18,9 +18,11 @@ export default async function SyncPage() {
   if (refused) return refused;
 
   const api = await getApiClient();
-  const [{ data: overview, error }, { data: issueGroups }] = await Promise.all([
+  const [{ data: overview, error }, { data: issueGroups }, { data: queues }, { data: cancellations }] = await Promise.all([
     api.GET("/api/sync/overview", {}),
     api.GET("/api/sync/issues", {}),
+    api.GET("/api/imports/queues", {}),
+    api.GET("/api/platform-orders/cancellations", {}),
   ]);
 
   const liveAgents = (overview?.agents ?? []).filter((agent) => !agent.revoked);
@@ -60,7 +62,12 @@ export default async function SyncPage() {
       {!overview ? (
         <Card className="p-6 text-sm">{errorMessage(error, "Sync could not be loaded.")}</Card>
       ) : (
-        <SyncHub overview={overview} issueGroups={issueGroups ?? []} />
+        <SyncHub
+          overview={overview}
+          issueGroups={issueGroups ?? []}
+          unmatchedOrders={queues?.ordersToMatch ?? 0}
+          unresolvedCancellations={(cancellations ?? []).length}
+        />
       )}
     </div>
   );

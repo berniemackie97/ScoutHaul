@@ -33,9 +33,11 @@ export default async function PlatformOrdersPage() {
   const setAside = (ignoredResult.data ?? [])
     .filter((order) => order.cancelledOnPlatformAt)
     .sort((a, b) => Date.parse(b.cancelledOnPlatformAt!) - Date.parse(a.cancelledOnPlatformAt!));
-  const flagged = openOrders.filter(
-    (order) => typeof order.payoutAmount === "number" && Math.abs(order.payoutVariance ?? 0) >= 0.01
-  ).length;
+  const hasPayoutVariance = (order: (typeof openOrders)[number]) =>
+    typeof order.payoutAmount === "number" && Math.abs(order.payoutVariance ?? 0) >= 0.01;
+  const openFlagged = openOrders.filter(hasPayoutVariance).length;
+  const reconciledFlagged = reconciled.filter((order) => !order.cancelledOnPlatformAt && hasPayoutVariance(order)).length;
+  const flagged = openFlagged + reconciledFlagged;
 
   const kpis = [
     {
@@ -53,7 +55,10 @@ export default async function PlatformOrdersPage() {
     {
       label: "Payout variances",
       value: String(flagged),
-      detail: "Where imported payout ≠ computed expected payout",
+      detail:
+        reconciledFlagged > 0
+          ? `${openFlagged} pending · ${reconciledFlagged} on reconciled orders`
+          : "Where imported payout ≠ computed expected payout",
       icon: Wallet,
     },
     {
@@ -172,10 +177,21 @@ export default async function PlatformOrdersPage() {
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">-{formatCurrency(order.feeTotal)}</td>
                     <td className="px-4 py-3 text-right tabular-nums">
-                      {formatCurrency(order.payoutAmount)}
+                      <div>{formatCurrency(order.payoutAmount)}</div>
+                      {!order.cancelledOnPlatformAt && hasPayoutVariance(order) && (
+                        <div className="text-warning text-[11px] font-medium">
+                          {(order.payoutVariance ?? 0) > 0 ? "+" : ""}
+                          {formatCurrency(order.payoutVariance ?? 0)} vs expected
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant="success">Reconciled</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="success">Reconciled</Badge>
+                        {!order.cancelledOnPlatformAt && hasPayoutVariance(order) && (
+                          <Badge variant="warning">Variance</Badge>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

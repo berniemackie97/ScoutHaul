@@ -11,6 +11,7 @@ public static class SyncIssueCodes
     public const string Challenge = "CHALLENGE";
     public const string CancelledAfterSale = "CANCELLED_AFTER_SALE";
     public const string OrderAmounts = "ORDER_AMOUNTS";
+    public const string RefundImportRequired = "REFUND_IMPORT_REQUIRED";
     public const string PartialScan = "PARTIAL_SCAN";
     public const string RunFailed = "RUN_FAILED";
     public const string Other = "OTHER";
@@ -28,6 +29,7 @@ public static class SyncIssueCodes
         Challenge => ("Security check", "Open the marketplace in this browser, complete the check, then resume."),
         CancelledAfterSale => ("Cancelled after it was recorded", "Settle the cancellation in Imports -> Orders (reverse & restock, or keep with a reason)."),
         OrderAmounts => ("Order fees or tax need review", "Open the order to confirm its fees and sales tax, or resolve if the marketplace amount is expected."),
+        RefundImportRequired => ("Refund needs report import", "Import the marketplace's order or sales report under Imports to record this refund, then resolve."),
         PartialScan => ("Scan stopped early by design", "Nothing to do: the next scan carries on from here."),
         RunFailed => ("Scan failed", "Retry. If it fails the same way again, the detail below says where."),
         _ => ("Sync issue", null),
@@ -60,6 +62,11 @@ public static class SyncIssueCodes
         if (text.Contains("cancelled") && text.Contains("recorded"))
         {
             return CancelledAfterSale;
+        }
+
+        if (text.Contains("refund") && text.Contains("report"))
+        {
+            return RefundImportRequired;
         }
 
         if (text.Contains("sales tax") || text.Contains("order total") || text.Contains("ledger shows fees") || text.Contains("fees are left pending"))

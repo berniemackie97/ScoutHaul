@@ -41,10 +41,11 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
         string? shipToCountry = null,
         DateTimeOffset? paidAt = null,
         DateTimeOffset? shippedAt = null,
-        DateTimeOffset? deliveredAt = null)
+        DateTimeOffset? deliveredAt = null,
+        PlatformFulfillmentStage fulfillmentStage = PlatformFulfillmentStage.Unknown)
     {
         string? normalizedExternalOrderId = TrimToNull(externalOrderId);
-        string? normalizedTrackingNumber = TrimToNull(trackingNumber);
+        string? normalizedTrackingNumber = CleanTracking(trackingNumber);
         string? normalizedCarrier = TrimToNull(shippingCarrier);
 
         Order? existing = normalizedExternalOrderId is null
@@ -65,7 +66,8 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
                 .FirstOrDefaultAsync(
                     order => order.OrganizationId == currentUser.OrganizationId
                         && order.Channel == channel
-                        && order.TrackingNumber == normalizedTrackingNumber,
+                        && order.TrackingNumber == normalizedTrackingNumber
+                        && (order.ExternalOrderId == null || order.ExternalOrderId == normalizedExternalOrderId),
                     cancellationToken);
         }
 
@@ -81,15 +83,19 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
             existing.ChannelAccountId ??= channelAccountId;
             existing.CustomerNote ??= TrimToNull(buyerNote);
             existing.PaidAt ??= paidAt ?? orderedAt;
+            if (existing.Channel != "Storefront" && orderedAt != default && orderedAt < existing.CreatedAt)
+            {
+                existing.CreatedAt = orderedAt;
+            }
 
             // Getting an order to the buyer is the one part of it that keeps changing: a label is bought, a carrier
             // scans it, it arrives. These are the marketplace's facts about its own order, so a later scan that
             // knows more replaces what an earlier one knew — but a scan that knows nothing never erases anything.
             existing.ShippingCarrier = normalizedCarrier ?? existing.ShippingCarrier;
-            existing.TrackingNumber = normalizedTrackingNumber ?? existing.TrackingNumber;
+            existing.TrackingNumber = normalizedTrackingNumber ?? CleanTracking(existing.TrackingNumber);
             existing.ShippedAt = shippedAt ?? existing.ShippedAt;
             existing.DeliveredAt = deliveredAt ?? existing.DeliveredAt;
-            AdvanceFulfillment(existing);
+            AdvanceFulfillment(existing, fulfillmentStage);
             ApplyShipTo(existing, shipToName, shipToPhone, shipToLine1, shipToLine2, shipToCity, shipToRegion, shipToPostalCode, shipToCountry);
             return existing;
         }
@@ -129,7 +135,7 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
             ShipToPostalCode = TrimToNull(shipToPostalCode),
             ShipToCountry = NormalizeCountry(shipToCountry),
         };
-        AdvanceFulfillment(order);
+        AdvanceFulfillment(order, fulfillmentStage);
         db.Orders.Add(order);
         return order;
     }
@@ -138,9 +144,12 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
     /// An order the marketplace has shipped or delivered is fulfilled, and its status says how far it got. Only ever
     /// forwards: a scan cannot un-ship an order, and a cancelled or refunded order stays closed.
     /// </summary>
-    private static void AdvanceFulfillment(Order order)
+    private static void AdvanceFulfillment(Order order, PlatformFulfillmentStage stage = PlatformFulfillmentStage.Unknown)
     {
-        if (order.FulfillmentStatus != FulfillmentStatus.Fulfilled && (order.ShippedAt is not null || order.DeliveredAt is not null))
+        bool delivered = order.DeliveredAt is not null || stage == PlatformFulfillmentStage.Delivered;
+        bool shipped = delivered || order.ShippedAt is not null || stage == PlatformFulfillmentStage.Shipped;
+
+        if (order.FulfillmentStatus != FulfillmentStatus.Fulfilled && shipped)
         {
             order.FulfillmentStatus = FulfillmentStatus.Fulfilled;
         }
@@ -150,11 +159,11 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
             return;
         }
 
-        if (order.DeliveredAt is not null)
+        if (delivered)
         {
             order.Status = OrderStatus.Delivered;
         }
-        else if (order.ShippedAt is not null && order.Status is not OrderStatus.Shipped)
+        else if (shipped && order.Status is not OrderStatus.Shipped)
         {
             order.Status = OrderStatus.Shipped;
         }
@@ -247,10 +256,19 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
         order.TaxTotal = allSales.Sum(sale => sale.SalesTaxCollected);
         order.GrandTotal = order.Subtotal + order.ShippingTotal + order.TaxTotal;
         order.PaidAt = allSales.Count > 0 ? allSales.Min(sale => sale.SoldAt) : order.PaidAt;
-        order.CreatedAt = order.PaidAt ?? order.CreatedAt;
+        if (order.PaidAt is DateTimeOffset paidAt && (order.CreatedAt == default || paidAt < order.CreatedAt))
+        {
+            order.CreatedAt = paidAt;
+        }
         // Money syncs from the sale lines; FULFILLMENT is owned by the Order and set only by its fulfillment
         // actions. Deriving it here would overwrite an operator's "delivered" the next time a sale is edited.
+        // Do NOT auto-cancel an order that merely has 0 sales (e.g. a detached/corrupted order) — only mark
+        // Cancelled when every attached sale is explicitly Cancelled.
         order.Status = ResolveMoneyStatus(allSales, order.Status);
+        if (allSales.Count > 0 && order.Status == OrderStatus.Cancelled)
+        {
+            order.CancelledAt ??= DateTimeOffset.UtcNow;
+        }
         order.PaymentStatus = ResolvePaymentStatus(allSales);
     }
 
@@ -368,6 +386,24 @@ public sealed class OrderAssembler(HaulScoutDbContext db, ICurrentUserContext cu
     {
         string? trimmed = value?.Trim();
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
+
+    private static string? CleanTracking(string? value)
+    {
+        string? trimmed = TrimToNull(value);
+        if (trimmed is null)
+        {
+            return null;
+        }
+
+        if (trimmed.StartsWith('+')
+            || trimmed.Contains("add tracking", StringComparison.OrdinalIgnoreCase)
+            || (trimmed.Contains(' ') && !trimmed.Any(char.IsDigit)))
+        {
+            return null;
+        }
+
+        return trimmed;
     }
 
     private static string NormalizeCountry(string? value)

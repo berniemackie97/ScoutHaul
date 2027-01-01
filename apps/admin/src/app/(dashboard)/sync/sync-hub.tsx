@@ -6,7 +6,6 @@ import { ArrowRight, CheckCircle2, MonitorSmartphone, Plus, RefreshCw, WifiOff, 
 import type { components } from "@overhaul/api-client";
 import { Button, Card } from "@overhaul/ui";
 import {
-  isOpen,
   scannableLoops,
   type ScanScope,
   type SyncOverview,
@@ -21,7 +20,17 @@ import { SyncIssues } from "./sync-issues";
 
 type IssueGroup = components["schemas"]["SyncIssueGroupDto"];
 
-export function SyncHub({ overview: initial, issueGroups }: { overview: SyncOverview; issueGroups: IssueGroup[] }) {
+export function SyncHub({
+  overview: initial,
+  issueGroups,
+  unmatchedOrders = 0,
+  unresolvedCancellations = 0,
+}: {
+  overview: SyncOverview;
+  issueGroups: IssueGroup[];
+  unmatchedOrders?: number;
+  unresolvedCancellations?: number;
+}) {
   const { status: extension, wake } = useSyncExtension();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<SyncActionResult | null>(null);
@@ -36,7 +45,16 @@ export function SyncHub({ overview: initial, issueGroups }: { overview: SyncOver
   const readyAccounts = accounts.filter((account) => account.health === "Ready").length;
   const boundAccounts = accounts.filter((account) => account.boundUsername).length;
   const openIssueCount = issueGroups.reduce((total, entry) => total + (entry.count ?? 0), 0);
-  const busy = requests.some(isOpen) || accounts.some((account) => (account.loops ?? []).some((loop) => loop.runningOn));
+  const activelyRunning =
+    requests.some((request) => request.status === "Running") ||
+    accounts.some((account) => (account.loops ?? []).some((loop) => loop.runningOn));
+  const busy =
+    activelyRunning ||
+    requests.some((request) => {
+      if (request.status !== "Queued") return false;
+      const account = accounts.find((entry) => entry.channelAccountId === request.channelAccountId);
+      return !account || account.health === "Ready";
+    });
 
   const lastRefresh = useRef(0);
   useEffect(() => {
@@ -100,6 +118,8 @@ export function SyncHub({ overview: initial, issueGroups }: { overview: SyncOver
         boundAccounts={boundAccounts}
         totalAccounts={accounts.length}
         openIssueCount={openIssueCount}
+        unmatchedOrders={unmatchedOrders}
+        unresolvedCancellations={unresolvedCancellations}
         busy={busy}
       />
 
@@ -225,6 +245,8 @@ function ConnectionBar({
   boundAccounts,
   totalAccounts,
   openIssueCount,
+  unmatchedOrders,
+  unresolvedCancellations,
   busy,
 }: {
   extension: { installed: boolean; paired: boolean; agentName: string | null };
@@ -234,6 +256,8 @@ function ConnectionBar({
   boundAccounts: number;
   totalAccounts: number;
   openIssueCount: number;
+  unmatchedOrders: number;
+  unresolvedCancellations: number;
   busy: boolean;
 }) {
   // Priority 1: Extension is installed in THIS browser right now, but not connected yet.
@@ -328,6 +352,22 @@ function ConnectionBar({
               {openIssueCount} issue{openIssueCount === 1 ? "" : "s"}
             </span>
           )}
+          {unresolvedCancellations > 0 ? (
+            <Link
+              href="/imports/orders"
+              className="text-destructive font-medium underline underline-offset-4 hover:opacity-80 tabular-nums"
+            >
+              {unresolvedCancellations} cancellation{unresolvedCancellations === 1 ? "" : "s"} to settle
+            </Link>
+          ) : null}
+          {unmatchedOrders > 0 ? (
+            <Link
+              href="/imports/orders"
+              className="text-foreground/80 font-medium underline underline-offset-4 hover:text-foreground tabular-nums"
+            >
+              {unmatchedOrders} order{unmatchedOrders === 1 ? "" : "s"} to match
+            </Link>
+          ) : null}
           {busy ? <span className="text-info font-medium">Sync active</span> : null}
         </div>
       </div>

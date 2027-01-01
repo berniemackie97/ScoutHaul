@@ -26,7 +26,7 @@ public sealed record RecordSaleRequest(
     string? TrackingNumber = null);
 /// <summary>Edits an existing sale. <c>Reason</c> is required and recorded with a before/after audit snapshot.</summary>
 public sealed record UpdateSaleRequest(string Platform, decimal SoldPrice, decimal ShippingCharged, decimal PlatformFees, decimal PaymentFees, decimal ShippingCost, decimal SuppliesCost, decimal OtherCosts, decimal SalesTaxCollected, bool TaxRemittedByPlatform, DateTimeOffset SoldAt, string? Notes, string Reason);
-public sealed record SaleStatusTransitionRequest(SaleStatus Status, DateTimeOffset? OccurredAt, string? Reason, string? Carrier, string? TrackingNumber);
+public sealed record SaleStatusTransitionRequest(SaleStatus Status, DateTimeOffset? OccurredAt, string? Reason, string? Carrier, string? TrackingNumber, bool RestockInventory = true);
 public sealed record ChannelFeeRuleDto(
     string Name,
     decimal Percent = 0,

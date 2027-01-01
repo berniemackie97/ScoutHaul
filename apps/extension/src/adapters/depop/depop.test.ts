@@ -428,6 +428,31 @@ describe("a Depop sales scan", () => {
     expect(muchLater.read).toHaveLength(1);
   });
 
+  it("ignores legacy unversioned sale cache entries so upgraded builds re-read receipts with new parsers", async () => {
+    const memory = memoryInMap();
+    await memory.set("sale:475700000001", {
+      stamp: "2026-09-20|Delivered|1|9.15",
+      order: { externalOrderId: "475700000001", fulfillmentStage: "Delivered", payoutAmount: 9.15, shippingCost: null },
+      readAt: now.getTime(),
+    });
+    const context = depop(answer([{ id: "475700000001" }]), memory);
+
+    const scan = await depopAdapter.scanSales(context, first, seller);
+
+    expect(context.read).toHaveLength(2);
+    expect(scan.orders[0]?.shippingCost).toBe(1.99);
+  });
+
+  it("re-reads a settled sale's receipt during an explicit history backfill", async () => {
+    const memory = memoryInMap();
+    await depopAdapter.scanSales(depop(answer([{ id: "475700000001" }]), memory), first, seller);
+    const backfill = depop(answer([{ id: "475700000001" }]), memory);
+
+    await depopAdapter.scanSales(backfill, { from: new Date("2026-09-01T00:00:00Z"), cursor: null }, seller);
+
+    expect(backfill.read).toHaveLength(2);
+  });
+
   it("reads a few receipts per scan and says the rest come next", async () => {
     const sales = Array.from({ length: 17 }, (_, index) => ({ id: String(475700000100 + index) }));
     const context = depop(answer(sales));
@@ -491,6 +516,60 @@ describe("the Depop sign-in, read from a page the operator has open", () => {
 
   it("cannot say someone is signed out from a page without the header, so the check loads one instead", () => {
     expect(depopAdapter.sessionFrom!(page(homePage(null)))).toBeNull();
+  });
+
+  it("maps 'On its way!' to Shipped and matches Depop prepaid shipping cost from payout math", () => {
+    const receiptWithStateTax = receiptPage({
+      status: "On its way!",
+      itemsPrice: "US$23.00",
+      fees: [["Payment fee", "- US$1.50"]],
+      total: "US$21.50",
+      buyerShipping: "US$6.60",
+    }).replace(
+      "Buyer paid US$6.60 for shipping</p>",
+      "Buyer paid US$6.60 for shipping</p><p>Buyer paid US$2.36 state sales tax. This was facilitated by Depop.</p>",
+    );
+    const parsedReceipt = readReceipt(receiptWithStateTax);
+    expect(parsedReceipt?.buyerTax).toBe(2.36);
+
+    const { order } = toIngestOrder(
+      {
+        id: "484298138734",
+        buyer: "buyer1",
+        items: 1,
+        soldOn: "12/01/2026",
+        method: "USPS",
+        carrier: "USPS",
+        status: "On its way!",
+        total: 21.5,
+        shipTo: { line1: null, city: null, region: null, postalCode: null, country: null },
+      },
+      {
+        buyerName: "Buyer One",
+        status: "On its way!",
+        deliveredOn: null,
+        carrier: "USPS",
+        tracking: "9400111899",
+        itemsPrice: 23,
+        fees: { "Payment Fee": 1.5 },
+        total: 21.5,
+        paidOut: true,
+        buyerShipping: 6.6,
+        buyerTax: 2.36,
+        products: [{ slug: "item-1", title: "Vintage Jacket", price: 23 }],
+      },
+    );
+
+    expect(order).toMatchObject({
+      fulfillmentStage: "Shipped",
+      itemsSubtotal: 23,
+      shippingCharged: 6.6,
+      taxCollected: 2.36,
+      taxRemittedByPlatform: true,
+      feeTotal: 1.5,
+      shippingCost: 6.6,
+      payoutAmount: 21.5,
+    });
   });
 });
 

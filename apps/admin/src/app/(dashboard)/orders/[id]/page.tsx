@@ -176,6 +176,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               trackingNumber: order.trackingNumber,
               trackingUrl: order.trackingUrl,
               trackingDeliveredAt: order.trackingDeliveredAt,
+              hasLines: lines.length > 0,
               workflow: order.workflow,
             }}
           />

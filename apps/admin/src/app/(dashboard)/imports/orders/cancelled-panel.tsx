@@ -27,8 +27,8 @@ export function CancelledAfterSalePanel({ orders }: { orders: PlatformOrder[] })
       </h2>
       <p className="text-muted-foreground text-sm">
         The marketplace reported a cancellation or full refund on these sales. Reverse a sale that never settled when
-        its items are back in stock. If you received a payout, record the refund against the original sale before
-        closing the review.
+        its items are back in stock (items already sold on another live sale will not be restocked). If you kept the
+        payout — such as marketplace or carrier compensation for a lost parcel — keep the sale and record why below.
       </p>
       <div className="grid gap-3">
         {orders.map((order) => (
@@ -42,6 +42,7 @@ export function CancelledAfterSalePanel({ orders }: { orders: PlatformOrder[] })
 function CancelledOrder({ order }: { order: PlatformOrder }) {
   const [state, submit, pending] = useActionState(resolveCancellation, idle);
   const [note, setNote] = useState("");
+  const [nonRefundableFee, setNonRefundableFee] = useState("");
   const { confirm, dialog } = useConfirm();
 
   return (
@@ -66,6 +67,24 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
         <Badge variant="warning">Needs a decision</Badge>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground">Quick reason:</span>
+        <button
+          type="button"
+          onClick={() => setNote(`Lost in transit — ${order.platform} compensated seller payout in wallet`)}
+          className="hover:bg-muted text-muted-foreground hover:text-foreground rounded-md border px-2 py-0.5 transition-colors"
+        >
+          Compensated carrier loss
+        </button>
+        <button
+          type="button"
+          onClick={() => setNote("Buyer paid outside marketplace — sale stands")}
+          className="hover:bg-muted text-muted-foreground hover:text-foreground rounded-md border px-2 py-0.5 transition-colors"
+        >
+          Paid outside marketplace
+        </button>
+      </div>
+
       <form action={submit} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="orderId" value={order.id} />
         <label className="grow text-xs">
@@ -80,7 +99,23 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
               if (event.key === "Enter") event.preventDefault();
             }}
             className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
-            placeholder="e.g. buyer paid by bank transfer instead"
+            placeholder="e.g. lost in transit — marketplace compensated payout"
+          />
+        </label>
+        <label className="w-40 text-xs">
+          <span className="text-muted-foreground">Non-refundable fee ($)</span>
+          <input
+            name="nonRefundableFee"
+            type="number"
+            min="0"
+            step="0.01"
+            value={nonRefundableFee}
+            onChange={(event) => setNonRefundableFee(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.preventDefault();
+            }}
+            className="mt-1 h-9 w-full rounded-md border px-2 text-sm tabular-nums"
+            placeholder="0.00"
           />
         </label>
         <Button
@@ -94,9 +129,9 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
             event.preventDefault();
             const form = event.currentTarget.form;
             const ok = await confirm({
-              title: `Reverse the sale for ${order.platform} order ${order.externalOrderId}?`,
-              description: "Its item goes back into stock and the money comes off the books.",
-              confirmLabel: "Reverse the sale",
+              title: `Reverse & restock ${order.platform} order ${order.externalOrderId}?`,
+              description: "The sale is reversed and any item not on another live sale goes back into available stock.",
+              confirmLabel: "Reverse & restock",
               destructive: true,
             });
             if (ok && form) {
@@ -104,13 +139,49 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
               outcome.type = "hidden";
               outcome.name = "outcome";
               outcome.value = "Reversed";
-              form.appendChild(outcome);
+              const restock = document.createElement("input");
+              restock.type = "hidden";
+              restock.name = "restockInventory";
+              restock.value = "true";
+              form.append(outcome, restock);
               form.requestSubmit();
               outcome.remove();
+              restock.remove();
             }
           }}
         >
-          Reverse the sale
+          Reverse &amp; restock
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          onClick={async (event) => {
+            const form = event.currentTarget.form;
+            const ok = await confirm({
+              title: `Reverse ${order.platform} order ${order.externalOrderId} without restocking?`,
+              description: "The sale revenue and profit are reversed, while the item stays out of available stock (use when stock is lost, damaged, or not confirmed physically).",
+              confirmLabel: "Reverse (don't restock)",
+              destructive: true,
+            });
+            if (ok && form) {
+              const outcome = document.createElement("input");
+              outcome.type = "hidden";
+              outcome.name = "outcome";
+              outcome.value = "Reversed";
+              const restock = document.createElement("input");
+              restock.type = "hidden";
+              restock.name = "restockInventory";
+              restock.value = "false";
+              form.append(outcome, restock);
+              form.requestSubmit();
+              outcome.remove();
+              restock.remove();
+            }
+          }}
+        >
+          Reverse (don&apos;t restock)
         </Button>
         <Button type="submit" name="outcome" value="Kept" variant="outline" size="sm" disabled={pending || note.trim().length === 0}>
           Keep the sale

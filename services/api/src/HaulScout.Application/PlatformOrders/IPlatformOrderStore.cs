@@ -43,8 +43,12 @@ public interface IPlatformOrderStore
     /// <summary>Orders the marketplace cancelled that nobody has ruled on, whatever else is in the queue.</summary>
     Task<IReadOnlyList<PlatformOrder>> ListAwaitingCancellationDecisionAsync(Guid organizationId, int take, CancellationToken cancellationToken);
 
-    /// <summary>The sales an order was reconciled into that are still standing, so cancelling skips the settled ones.</summary>
-    Task<IReadOnlyList<Guid>> ListLiveSaleIdsInGroupAsync(Guid organizationId, Guid saleGroupId, CancellationToken cancellationToken);
+    /// <summary>The sales an order was reconciled into that are still standing, optionally scoped to specific inventory items.</summary>
+    Task<IReadOnlyList<Guid>> ListLiveSaleIdsInGroupAsync(
+        Guid organizationId,
+        Guid saleGroupId,
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<Guid>? inventoryItemIds = null);
 
     Task<IReadOnlyList<ChannelListing>> ListChannelListingsAsync(Guid organizationId, Guid inventoryItemId, CancellationToken cancellationToken);
 
@@ -83,6 +87,8 @@ public interface IPlatformOrderStore
     void AddMarketObservation(MarketObservation observation);
 
     void AddSaleCorrection(SaleCorrection correction);
+
+    void AddExpense(Expense expense);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

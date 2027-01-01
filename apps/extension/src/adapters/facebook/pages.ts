@@ -25,7 +25,12 @@ export function isSignInUrl(url: string): boolean {
 }
 
 export function isChallengeBody(body: string): boolean {
-  return /checkpoint_title|two_step_verification|Enter the characters you see|Please complete this security check/i.test(body);
+  // Check explicit human security-check prompts first so a real challenge page is never bypassed.
+  if (/Enter the characters you see|Please complete this security check|Confirm your identity/i.test(body)) {
+    return true;
+  }
+
+  return false;
 }
 
 export function isSignInBody(body: string): boolean {

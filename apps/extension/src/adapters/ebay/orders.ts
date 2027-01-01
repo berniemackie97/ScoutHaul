@@ -87,8 +87,35 @@ function line(item: unknown): EbayOrderLine {
     title: spans(dig(summary, "title")),
     quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 1,
     unitPrice: money(priceText ?? null),
-    tracking: spans(dig(item, "__sh", "trackingId")),
+    tracking: cleanTracking(spans(dig(item, "__sh", "trackingId"))),
   };
+}
+
+/** Filters out Seller Hub UI button labels like "+ Add tracking" that live in the trackingId slot when empty. */
+export function cleanTracking(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) {
+    return null;
+  }
+
+  if (trimmed.startsWith("+") || /add\s+tracking/i.test(trimmed) || !/\d/.test(trimmed)) {
+    return null;
+  }
+
+  return trimmed;
+}
+
+/**
+ * Full confirmed order cancellation as Seller Hub reports it. Explicitly excludes partial refunds and
+ * pending/buyer-requested cancellations so live or undecided sales are never mistakenly treated as cancelled.
+ */
+export function isCancelledOrder(row: Pick<EbayOrderRow, "status" | "subStatus">): boolean {
+  const combined = `${row.status ?? ""} ${row.subStatus ?? ""}`;
+  if (/\bpartial/i.test(combined) || /\b(?:request(?:ed)?|pending)\b/i.test(combined)) {
+    return false;
+  }
+
+  return /\bcancel(?:l?ed)\b|\border\s+cancel(?:l)?ation\b/i.test(combined);
 }
 
 /**
@@ -208,7 +235,7 @@ export function toIngestOrder(row: EbayOrderRow, ledger: LedgerOrder | undefined
     shipToRegion: row.region,
     shipToPostalCode: row.postalCode,
     carrier: ledger?.carrier ?? null,
-    trackingNumber: row.lines.map((item) => item.tracking).find((tracking) => tracking) ?? null,
+    trackingNumber: row.lines.map((item) => cleanTracking(item.tracking)).find((tracking) => tracking) ?? null,
     fulfillmentStage: stage.stage,
     fulfillmentDetail: stage.detail,
     shippedAt: stage.shippedAt,

@@ -30,6 +30,7 @@ export type FulfillmentOrder = {
   trackingUrl?: string | null;
   /** When the marketplace or carrier says the parcel arrived, if the order has not recorded it yet. */
   trackingDeliveredAt?: string | null;
+  hasLines?: boolean;
   workflow?: { stage?: string | null; availableActions?: string[] | null; blockers?: string[] | null } | null;
 };
 
@@ -64,8 +65,8 @@ export function OrderFulfillment({ order }: { order: FulfillmentOrder }) {
     { label: "Placed", at: order.createdAt, done: true },
     { label: "Paid", at: order.paidAt, done: paid },
     { label: "Packed", at: order.packedAt, done: Boolean(order.packedAt) },
-    ...(order.isLocalPickup ? [] : [{ label: "Shipped", at: order.shippedAt, done: Boolean(order.shippedAt) }]),
-    { label: order.isLocalPickup ? "Picked up" : "Delivered", at: order.deliveredAt, done: Boolean(order.deliveredAt) },
+    ...(order.isLocalPickup ? [] : [{ label: "Shipped", at: order.shippedAt, done: Boolean(order.shippedAt) || stage === "InTransit" || stage === "Delivered" }]),
+    { label: order.isLocalPickup ? "Picked up" : "Delivered", at: order.deliveredAt, done: Boolean(order.deliveredAt) || stage === "Delivered" },
   ];
   // A later stage implies the earlier ones happened, but their dates stay unknown rather than borrowed.
   const steps = recorded.map((entry, index) => ({
@@ -78,19 +79,22 @@ export function OrderFulfillment({ order }: { order: FulfillmentOrder }) {
   const transitDays = daysBetween(order.shippedAt, order.deliveredAt);
   const hasShipment = Boolean(order.trackingNumber || order.shippedAt);
 
-  const primary: { label: string; onClick: () => void } | null = can("RecordPayment")
-    ? { label: "Mark paid", onClick: () => run(() => updateOrderStatus(order.id, "Paid")) }
-    : can("MarkPacked")
-      ? { label: "Mark packed", onClick: () => step("markPacked") }
-      : can("Ship")
-        ? { label: "Mark shipped", onClick: () => step("markShipped") }
-        : can("MarkPickedUp")
-          ? { label: "Mark picked up", onClick: () => setConfirmingDelivery(true) }
-          : can("MarkDelivered")
-            ? { label: "Mark delivered", onClick: () => setConfirmingDelivery(true) }
-            : null;
+  const hasLines = order.hasLines ?? true;
+  const primary: { label: string; onClick: () => void } | null = !hasLines
+    ? null
+    : can("RecordPayment")
+      ? { label: "Mark paid", onClick: () => run(() => updateOrderStatus(order.id, "Paid")) }
+      : can("MarkPacked")
+        ? { label: "Mark packed", onClick: () => step("markPacked") }
+        : can("Ship")
+          ? { label: "Mark shipped", onClick: () => step("markShipped") }
+          : can("MarkPickedUp")
+            ? { label: "Mark picked up", onClick: () => setConfirmingDelivery(true) }
+            : can("MarkDelivered")
+              ? { label: "Mark delivered", onClick: () => setConfirmingDelivery(true) }
+              : null;
   // Marketplace orders are often finished on the marketplace before anyone opens them here.
-  const offerDelivered = marketplace && !closed && !order.deliveredAt && primary?.label !== "Mark delivered" && paid;
+  const offerDelivered = hasLines && marketplace && !closed && stage !== "Delivered" && !order.deliveredAt && primary?.label !== "Mark delivered" && paid;
 
   return (
     <Card>
@@ -128,6 +132,11 @@ export function OrderFulfillment({ order }: { order: FulfillmentOrder }) {
             ) : (
               "Refunded in full. Nothing left to fulfil."
             )}
+          </Notice>
+        )}
+        {!hasLines && !closed && (
+          <Notice tone="warning">
+            No line items or sales are attached to this order. Fulfillment actions are paused until the order is reconciled or cancelled.
           </Notice>
         )}
         {stage === "NeedsAttention" && (

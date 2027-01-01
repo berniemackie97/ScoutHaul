@@ -6,7 +6,7 @@ import { readLedgerPage, type LedgerOrder } from "./ledger";
 import { readGallery } from "./gallery";
 import { readListingsPage } from "./listings";
 import { descriptionUrl, readDescription, readSpecifics, type ListingSpecifics } from "./specifics";
-import { fulfillment, readOrdersPage, toIngestOrder, type EbayOrderRow } from "./orders";
+import { fulfillment, isCancelledOrder, readOrdersPage, toIngestOrder, type EbayOrderRow } from "./orders";
 import { assertReadable, siteChanged, unreadable } from "./pages";
 import { isoDay, saleTime } from "./text";
 
@@ -143,8 +143,20 @@ export const ebayAdapter: MarketplaceAdapter = {
       }
     }
 
+    // Collect confirmed cancellations across all fetched rows (even if originally placed before the routine window)
+    // so older orders cancelled today still reach HaulScout without waiting for a manual backfill.
+    const cancelledOrderIds: string[] = [];
+    const activeRows: EbayOrderRow[] = [];
+    for (const row of rows) {
+      if (isCancelledOrder(row)) {
+        cancelledOrderIds.push(row.orderId);
+      } else {
+        activeRows.push(row);
+      }
+    }
+
     // An older order whose parcel moved inside the window is read again, so its delivery reaches the order.
-    const wanted = rows.filter((row) => {
+    const wanted = activeRows.filter((row) => {
       const at = saleTime(row.created, now);
       return at === null || at >= from || movedSince(row, from, now);
     });
@@ -181,7 +193,16 @@ export const ebayAdapter: MarketplaceAdapter = {
     let oldestRefused = Number.POSITIVE_INFINITY;
     let refused = false;
     let timeless = false;
+    for (const row of rows) {
+      if (isCancelledOrder(row)) {
+        const at = saleTime(row.created, now);
+        if (at && at >= from) {
+          newest = Math.max(newest, at.getTime());
+        }
+      }
+    }
     for (const row of wanted) {
+
       const { order, issues: rowIssues } = toIngestOrder(row, ledger.get(row.orderId), now);
       issues.push(...rowIssues);
       if (rowIssues.some((issue) => issue.rejected)) {
@@ -202,6 +223,7 @@ export const ebayAdapter: MarketplaceAdapter = {
       const refunds = ledger.get(row.orderId)?.refunds ?? [];
       if (refunds.length > 0) {
         issues.push({
+          code: "REFUND_IMPORT_REQUIRED",
           message: "eBay's ledger shows a refund on this order. Refunds are applied from the order report import for now.",
           externalReference: row.orderId,
           rejected: false,
@@ -211,8 +233,7 @@ export const ebayAdapter: MarketplaceAdapter = {
 
     return {
       orders,
-      // Not read from eBay's scan yet; its refunds reach the books through the order report import.
-      cancelledOrderIds: [],
+      cancelledOrderIds,
       issues,
       cursor: timeless ? window.cursor : refused ? held(window.cursor, newest, oldestRefused) : Number.isFinite(newest) ? new Date(newest).toISOString() : window.cursor,
       coversFrom: from.toISOString(),

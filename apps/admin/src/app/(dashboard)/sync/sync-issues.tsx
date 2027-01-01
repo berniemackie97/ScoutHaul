@@ -18,7 +18,12 @@ const groupKey = (group: IssueGroup) => `${group.platform}:${group.code}`;
 
 function canRetryByCode(code: string | null | undefined, accountName: string | null | undefined): boolean {
   if (!accountName) return false;
-  return code !== "CANCELLED_AFTER_SALE" && code !== "ORDER_AMOUNTS" && code !== "PARTIAL_SCAN";
+  return (
+    code !== "CANCELLED_AFTER_SALE" &&
+    code !== "ORDER_AMOUNTS" &&
+    code !== "REFUND_IMPORT_REQUIRED" &&
+    code !== "PARTIAL_SCAN"
+  );
 }
 
 function actionLinkFor(
@@ -27,6 +32,9 @@ function actionLinkFor(
 ): { href: string; label: string; primary?: boolean } | null {
   if (code === "CANCELLED_AFTER_SALE") {
     return { href: "/imports/orders", label: "Settle cancellation", primary: true };
+  }
+  if (code === "REFUND_IMPORT_REQUIRED") {
+    return { href: "/imports", label: "Import report", primary: true };
   }
   const ref = issue.externalReference?.trim();
   if (!ref) return null;
@@ -41,9 +49,8 @@ function actionLinkFor(
 }
 
 /**
- * Compact, context-aware attention queue for open sync issues.
- * Hidden when empty; each row offers the exact action that resolves its kind
- * (settle cancellation, inspect order, or retry scan with live queued/running state).
+ * Compact, context-aware attention queue for open sync issues, organized cleanly by group so
+ * each issue kind has its own unambiguous "Resolve all" control and context-aware primary action.
  */
 export function SyncIssues({
   groups,
@@ -88,148 +95,159 @@ export function SyncIssues({
               {totalCount}
             </Badge>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {groups.map((entry) =>
-              (entry.count ?? 0) > 1 ? (
-                <Button
-                  key={groupKey(entry)}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  disabled={pending}
-                  onClick={() => run(() => resolveIssueGroup(entry.platform ?? "", entry.code ?? "", false))}
-                >
-                  Resolve all {entry.platform} ({entry.count})
-                </Button>
-              ) : null,
-            )}
-          </div>
+          <span className="text-muted-foreground text-xs">
+            {groups.length} {groups.length === 1 ? "category" : "categories"}
+          </span>
         </div>
 
-        <ul className="divide-y">
-          {groups.flatMap((entry) =>
-            (entry.issues ?? []).map((item) => {
-              const isOpenRow = expandedId === item.id;
-              const blocked = entry.severity === "Error";
-              const link = actionLinkFor(entry.code, item);
-              const retryAllowed = canRetryByCode(entry.code, item.accountName);
-              const liveScan = requests.find(
-                (req) =>
-                  isOpen(req) &&
-                  req.accountName === item.accountName &&
-                  req.loop === item.loop,
-              );
-              const retryRequested = Boolean(item.note?.startsWith("Retry requested"));
-
-              return (
-                <li key={item.id} className="bg-card">
-                  <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <button
-                      type="button"
-                      aria-expanded={isOpenRow}
-                      onClick={() => setExpandedId(isOpenRow ? null : item.id ?? null)}
-                      className="group flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                    >
-                      <span className="text-muted-foreground mt-1 shrink-0">
-                        {isOpenRow ? (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-                        )}
-                      </span>
-                      <span
-                        aria-hidden
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${blocked ? "bg-destructive" : "bg-amber-500"}`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <PlatformPill platform={entry.platform} />
-                          <span className="text-sm font-medium text-foreground">{entry.title}</span>
-                          {item.externalReference ? (
-                            <span className="bg-muted/70 text-foreground/80 rounded px-1.5 py-0.5 font-mono text-[11px]">
-                              {item.externalReference}
-                            </span>
-                          ) : null}
-                          {(item.attempts ?? 1) > 1 ? (
-                            <span className="text-muted-foreground text-[11px] tabular-nums">
-                              · seen {item.attempts}×
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
-                          {item.message}
-                        </p>
-                        <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
-                          {[item.accountName ?? "File import", item.step].filter(Boolean).join(" · ")} ·{" "}
-                          <When value={item.createdAt} />
-                        </p>
-                      </div>
-                    </button>
-
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-2">
-                      {link ? (
-                        <Button
-                          asChild
-                          size="sm"
-                          variant={link.primary ? "default" : "outline"}
-                          className="h-7 px-2.5 text-xs"
-                        >
-                          <Link href={link.href}>
-                            {link.label}
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </Link>
-                        </Button>
-                      ) : null}
-
-                      {retryAllowed ? (
-                        liveScan?.status === "Running" ? (
-                          <Badge variant="info" className="h-7 px-2.5 text-xs">
-                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                            Scanning…
-                          </Badge>
-                        ) : liveScan || retryRequested ? (
-                          <Badge variant="secondary" className="h-7 px-2.5 text-xs">
-                            <Clock className="h-3 w-3" aria-hidden />
-                            Retry queued
-                          </Badge>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={link?.primary ? "outline" : "default"}
-                            className="h-7 px-2.5 text-xs"
-                            disabled={pending}
-                            onClick={() => run(() => retryIssue(item.id!), onRetryQueued)}
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden />
-                            Retry scan
-                          </Button>
-                        )
-                      ) : null}
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={pending}
-                        onClick={() => run(() => resolveIssue(item.id!, false, ""))}
-                      >
-                        <Check className="h-3 w-3" aria-hidden />
-                        Resolve
-                      </Button>
-                    </div>
+        <div className="divide-y">
+          {groups.map((entry) => {
+            const blocked = entry.severity === "Error";
+            return (
+              <div key={groupKey(entry)}>
+                {/* Group Subheader — keeps Resolve All unmistakably scoped to this platform + issue kind */}
+                <div className="bg-muted/20 flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      aria-hidden
+                      className={`h-2 w-2 shrink-0 rounded-full ${blocked ? "bg-destructive" : "bg-amber-500"}`}
+                    />
+                    <PlatformPill platform={entry.platform} />
+                    <span className="text-xs font-semibold text-foreground">{entry.title}</span>
+                    <span className="text-muted-foreground text-xs tabular-nums">({entry.count})</span>
                   </div>
-
-                  {isOpenRow ? (
-                    <IssueInlineDetail group={entry} issue={item} pending={pending} run={run} />
+                  {(entry.count ?? 0) > 1 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      disabled={pending}
+                      onClick={() => run(() => resolveIssueGroup(entry.platform ?? "", entry.code ?? "", false))}
+                    >
+                      Resolve all ({entry.count})
+                    </Button>
                   ) : null}
-                </li>
-              );
-            }),
-          )}
-        </ul>
+                </div>
+
+                <ul className="divide-y">
+                  {(entry.issues ?? []).map((item) => {
+                    const isOpenRow = expandedId === item.id;
+                    const link = actionLinkFor(entry.code, item);
+                    const retryAllowed = canRetryByCode(entry.code, item.accountName);
+                    const liveScan = requests.find(
+                      (req) =>
+                        isOpen(req) &&
+                        req.accountName === item.accountName &&
+                        req.loop === item.loop,
+                    );
+                    const retryRequested = Boolean(item.note?.startsWith("Retry requested"));
+
+                    return (
+                      <li key={item.id} className="bg-card">
+                        <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                          <button
+                            type="button"
+                            aria-expanded={isOpenRow}
+                            onClick={() => setExpandedId(isOpenRow ? null : item.id ?? null)}
+                            className="group flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                          >
+                            <span className="text-muted-foreground mt-0.5 shrink-0">
+                              {isOpenRow ? (
+                                <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                              )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {item.externalReference ? (
+                                  <span className="bg-muted/70 text-foreground rounded px-1.5 py-0.5 font-mono text-xs font-medium">
+                                    {item.externalReference}
+                                  </span>
+                                ) : null}
+                                <span className="text-foreground/90 line-clamp-1 text-xs font-medium">
+                                  {item.message}
+                                </span>
+                                {(item.attempts ?? 1) > 1 ? (
+                                  <span className="text-muted-foreground text-[11px] tabular-nums">
+                                    · seen {item.attempts}×
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
+                                {[item.accountName ?? "File import", item.step].filter(Boolean).join(" · ")} ·{" "}
+                                <When value={item.createdAt} />
+                              </p>
+                            </div>
+                          </button>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-2">
+                            {link ? (
+                              <Button
+                                asChild
+                                size="sm"
+                                variant={link.primary ? "default" : "outline"}
+                                className="h-7 px-2.5 text-xs"
+                              >
+                                <Link href={link.href}>
+                                  {link.label}
+                                  <ArrowUpRight className="h-3 w-3" aria-hidden />
+                                </Link>
+                              </Button>
+                            ) : null}
+
+                            {retryAllowed ? (
+                              liveScan?.status === "Running" ? (
+                                <Badge variant="info" className="h-7 px-2.5 text-xs">
+                                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                                  Scanning…
+                                </Badge>
+                              ) : liveScan || retryRequested ? (
+                                <Badge variant="secondary" className="h-7 px-2.5 text-xs">
+                                  <Clock className="h-3 w-3" aria-hidden />
+                                  Retry queued
+                                </Badge>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={link?.primary ? "outline" : "default"}
+                                  className="h-7 px-2.5 text-xs"
+                                  disabled={pending}
+                                  onClick={() => run(() => retryIssue(item.id!), onRetryQueued)}
+                                >
+                                  <RotateCcw className="h-3 w-3" aria-hidden />
+                                  Retry scan
+                                </Button>
+                              )
+                            ) : null}
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2.5 text-xs"
+                              disabled={pending}
+                              onClick={() => run(() => resolveIssue(item.id!, false, ""))}
+                            >
+                              <Check className="h-3 w-3" aria-hidden />
+                              Resolve
+                            </Button>
+                          </div>
+                        </div>
+
+                        {isOpenRow ? (
+                          <IssueInlineDetail group={entry} issue={item} pending={pending} run={run} />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       </Card>
 
       {result ? <Notice tone={result.ok ? "success" : "destructive"}>{result.message}</Notice> : null}
@@ -260,6 +278,14 @@ function IssueInlineDetail({
           <span className="text-foreground">
             <strong>Next step:</strong> {issue.fix}
           </span>
+        ) : null}
+        {issue.externalReference && issue.loop === "Sales" ? (
+          <Link
+            href="/imports/orders"
+            className="text-foreground font-medium underline underline-offset-4 hover:opacity-80"
+          >
+            Check unmatched orders in Imports →
+          </Link>
         ) : null}
       </div>
 

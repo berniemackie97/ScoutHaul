@@ -58,6 +58,15 @@ public sealed class PlatformOrderCancellationService(
             return AppResult<PlatformOrderDto>.Validation("Keeping a cancelled sale needs a reason.");
         }
 
+        if (request.NonRefundableFee is decimal rawFee)
+        {
+            decimal roundedFee = decimal.Round(rawFee, 2, MidpointRounding.AwayFromZero);
+            if (rawFee is < 0m or > 10_000m || rawFee != roundedFee)
+            {
+                return AppResult<PlatformOrderDto>.Validation("Non-refundable fee must be a valid dollar-and-cents amount between $0.00 and $10,000.00.");
+            }
+        }
+
         string? note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (note is not null && note.Length > PlatformOrder.CancellationNoteLimit)
         {
@@ -82,12 +91,28 @@ public sealed class PlatformOrderCancellationService(
                 }
 
                 if (request.Outcome == PlatformOrderCancellationOutcome.Reversed
-                    && await ReverseSalesAsync(order, note, token) is AppResult<PlatformOrderDto> failure)
+                    && await ReverseSalesAsync(order, note, request.RestockInventory, token) is AppResult<PlatformOrderDto> failure)
                 {
                     throw new ReversalFailed(failure.Message ?? "That sale could not be reversed.");
                 }
 
-                await CloseCancellationSyncIssuesAsync(order, request.Outcome, token);
+                if (request.Outcome == PlatformOrderCancellationOutcome.Reversed
+                    && request.NonRefundableFee is decimal residualFee and > 0m)
+                {
+                    store.AddExpense(new Expense
+                    {
+                        OrganizationId = currentUser.OrganizationId,
+                        InventoryItemId = order.Lines.FirstOrDefault(line => line.InventoryItemId.HasValue)?.InventoryItemId,
+                        Category = ExpenseCategory.PaymentFee,
+                        Amount = decimal.Round(residualFee, 2, MidpointRounding.AwayFromZero),
+                        OccurredAt = order.CancelledOnPlatformAt ?? clock.GetUtcNow(),
+                        Description = Text.Fit($"{order.Platform} non-refundable cancellation fee (order {order.ExternalOrderId})", 300)
+                            ?? "Marketplace cancellation fee",
+                    });
+                    await store.SaveChangesAsync(token);
+                }
+
+                await CloseCancellationSyncIssuesAsync(order, request.Outcome, request.RestockInventory, token);
                 return AppResult<PlatformOrderDto>.Ok(PlatformOrderDtoFactory.ToPlatformOrderDto(order));
             }, cancellationToken);
         }
@@ -104,6 +129,7 @@ public sealed class PlatformOrderCancellationService(
     private async Task<AppResult<PlatformOrderDto>?> ReverseSalesAsync(
         PlatformOrder order,
         string? reason,
+        bool restockInventory,
         CancellationToken cancellationToken)
     {
         if (order.ReconciledSaleGroupId is not Guid group)
@@ -115,9 +141,21 @@ public sealed class PlatformOrderCancellationService(
             ? $"{order.Platform} cancelled order {order.ExternalOrderId}."
             : reason.Trim();
 
-        foreach (Guid saleId in await store.ListLiveSaleIdsInGroupAsync(currentUser.OrganizationId, group, cancellationToken))
+        Guid[] orderItemIds = order.Lines
+            .Where(line => line.InventoryItemId.HasValue)
+            .Select(line => line.InventoryItemId!.Value)
+            .Distinct()
+            .ToArray();
+
+        // Scope cancellation to this platform order's own inventory items whenever mapped, so a shared/collided
+        // Order group can never accidentally cancel an unrelated item's live sale.
+        foreach (Guid saleId in await store.ListLiveSaleIdsInGroupAsync(
+            currentUser.OrganizationId,
+            group,
+            cancellationToken,
+            orderItemIds.Length > 0 ? orderItemIds : null))
         {
-            AppResult<bool> cancelled = await sales.CancelAsync(saleId, order.CancelledOnPlatformAt, note, cancellationToken);
+            AppResult<bool> cancelled = await sales.CancelAsync(saleId, order.CancelledOnPlatformAt, note, cancellationToken, restockInventory);
             if (cancelled.Status != AppResultStatus.Ok)
             {
                 return AppResult<PlatformOrderDto>.Validation(cancelled.Message ?? "That sale could not be reversed.");
@@ -130,6 +168,7 @@ public sealed class PlatformOrderCancellationService(
     private async Task CloseCancellationSyncIssuesAsync(
         PlatformOrder order,
         PlatformOrderCancellationOutcome outcome,
+        bool restockInventory,
         CancellationToken cancellationToken)
     {
         if (syncIssues is null || string.IsNullOrWhiteSpace(order.ExternalOrderId))
@@ -142,7 +181,9 @@ public sealed class PlatformOrderCancellationService(
         bool changed = false;
         DateTimeOffset now = clock.GetUtcNow();
         string resolution = outcome == PlatformOrderCancellationOutcome.Reversed
-            ? "Sale reversed and restocked."
+            ? restockInventory
+                ? "Sale reversed and restocked."
+                : "Sale reversed (inventory left out of stock)."
             : "Sale kept with reason.";
 
         foreach (SyncRunIssue issue in open)
