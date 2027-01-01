@@ -24,6 +24,7 @@ namespace HaulScout.Tests;
 /// which is how an unsaved artifact went unnoticed until these ran.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class ReportImportTranslationTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

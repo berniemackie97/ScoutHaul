@@ -18,6 +18,7 @@ namespace HaulScout.Tests;
 /// of two racing browsers wins — something the in-memory provider cannot show.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SyncAgentTranslationTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

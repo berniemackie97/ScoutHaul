@@ -77,6 +77,7 @@ public sealed class EfInventoryMergeStore(HaulScoutDbContext db) : IInventoryMer
         await MoveStoreListingAsync(organizationId, source, target, cancellationToken);
         await MoveChannelListingsAsync(organizationId, source, target, cancellationToken);
         await MoveListingTasksAsync(organizationId, source, target, cancellationToken);
+        await MoveInventoryRecommendationsAsync(organizationId, source, target, cancellationToken);
     }
 
     public async Task DropPhotoAsync(InventoryPhoto photo, InventoryPhoto keptCopy, CancellationToken cancellationToken)
@@ -128,6 +129,31 @@ public sealed class EfInventoryMergeStore(HaulScoutDbContext db) : IInventoryMer
             else
             {
                 task.InventoryItemId = target;
+            }
+        }
+    }
+
+    /// <summary>Pending recommendations collapse per item, account, and action; historical rows follow the kept item.</summary>
+    private async Task MoveInventoryRecommendationsAsync(Guid organizationId, Guid source, Guid target, CancellationToken cancellationToken)
+    {
+        await db.InventoryRecommendations
+            .Where(entry => entry.OrganizationId == organizationId && (entry.InventoryItemId == source || entry.InventoryItemId == target))
+            .LoadAsync(cancellationToken);
+        HashSet<(Guid AccountId, ListingTaskAction Action)> pending =
+        [
+            .. db.InventoryRecommendations.Local
+                .Where(entry => entry.InventoryItemId == target && entry.Status == RecommendationStatus.PendingReview)
+                .Select(entry => (entry.ChannelAccountId, entry.Action))
+        ];
+        foreach (InventoryRecommendation recommendation in db.InventoryRecommendations.Local.Where(entry => entry.InventoryItemId == source).ToList())
+        {
+            if (recommendation.Status == RecommendationStatus.PendingReview && !pending.Add((recommendation.ChannelAccountId, recommendation.Action)))
+            {
+                db.InventoryRecommendations.Remove(recommendation);
+            }
+            else
+            {
+                recommendation.InventoryItemId = target;
             }
         }
     }

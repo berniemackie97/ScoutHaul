@@ -18,6 +18,7 @@ namespace HaulScout.Tests;
 
 /// <summary>Items on sale in one place and not another, and the approved changes that close the gap.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class ChannelCoverageTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 3, 15, 0, 0, TimeSpan.Zero);

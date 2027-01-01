@@ -18,6 +18,7 @@ namespace HaulScout.Tests;
 /// Shaped on eBay order 19-15187-69578: shipped Sep 24, delivered Sep 29, marked delivered by hand on Nov 5.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class OrderStageDatesTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Placed = new(2026, 9, 23, 17, 25, 0, TimeSpan.Zero);

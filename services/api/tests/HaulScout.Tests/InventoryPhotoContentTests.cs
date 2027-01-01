@@ -44,6 +44,7 @@ public sealed class InventoryPhotoContentModelTests
 
 /// <summary>The same split against Postgres, where the photo and its images really are one row.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class InventoryPhotoContentTests(PostgresFixture postgres)
 {
     private async Task<(Guid Org, Guid ItemId, Guid PhotoId)> SeedAsync()

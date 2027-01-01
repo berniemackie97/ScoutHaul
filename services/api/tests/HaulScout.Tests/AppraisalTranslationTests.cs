@@ -9,6 +9,7 @@ namespace HaulScout.Tests;
 
 /// <summary>The appraisal comp queries against Postgres, where the in-memory provider cannot vouch for them.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class AppraisalTranslationTests(PostgresFixture postgres)
 {
     [Fact]

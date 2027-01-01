@@ -19,6 +19,7 @@ namespace HaulScout.Tests;
 /// because the collision this relies on is the database's.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class IdempotencyTests(PostgresFixture postgres)
 {
     private sealed class StubUser(Guid organizationId) : ICurrentUserContext

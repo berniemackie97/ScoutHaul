@@ -35,6 +35,7 @@ namespace HaulScout.Tests;
 /// exactly the shape that does not always survive translation — so they are checked here too.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class OperationsQueryTranslationTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

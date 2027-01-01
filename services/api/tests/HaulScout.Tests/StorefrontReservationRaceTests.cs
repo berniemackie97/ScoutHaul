@@ -10,6 +10,7 @@ namespace HaulScout.Tests;
 /// guarded UPDATE actually serializes two simultaneous checkouts is the database's behaviour, so it is proven here.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public class StorefrontReservationRaceTests(PostgresFixture postgres)
 {
     private static async Task<StoreListing> SeedActiveListing(HaulScoutDbContext db, Guid org, string title = "Brass Lamp")

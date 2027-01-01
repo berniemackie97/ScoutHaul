@@ -14,6 +14,7 @@ namespace HaulScout.Tests;
 
 /// <summary>A marketplace's text is as long as the marketplace likes; landing it must never fail on a column's width.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class IngestColumnLimitTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

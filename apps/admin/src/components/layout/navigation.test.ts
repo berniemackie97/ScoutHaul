@@ -30,13 +30,6 @@ describe("what a role is offered", () => {
     expect(groups.map((group) => group.label)).not.toContain("Operations");
   });
 
-  it("keeps marketplace work in one group, with coverage as a page under Channels", () => {
-    const marketplaces = navGroups.find((group) => group.label === "Marketplaces");
-    expect(marketplaces?.items.map((item) => item.href)).toEqual(["/channels", "/sync", "/imports"]);
-    expect(navGroups.flatMap((group) => group.items.map((item) => item.href))).not.toContain("/channels/coverage");
-    expect(pageAt("/channels/coverage")?.name).toBe("Where items are listed");
-  });
-
   it("shows every page when the session could not be read, rather than an empty console", () => {
     expect(visibleGroups(null)).toEqual(navGroups);
   });

@@ -11,6 +11,7 @@ namespace HaulScout.Tests;
 
 /// <summary>A lot's items are its cost basis; two people changing one lot at once must never lose an item.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class AcquisitionLotConcurrencyTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

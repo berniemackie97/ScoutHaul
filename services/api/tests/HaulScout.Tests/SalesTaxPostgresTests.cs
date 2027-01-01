@@ -14,6 +14,7 @@ namespace HaulScout.Tests;
 
 /// <summary>The tax store's queries, dates and unique indexes on Postgres, migrated with the production migrations.</summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SalesTaxPostgresTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

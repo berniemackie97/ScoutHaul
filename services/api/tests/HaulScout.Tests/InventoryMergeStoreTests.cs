@@ -18,6 +18,7 @@ namespace HaulScout.Tests;
 /// A merge that missed a reference would cascade it away or fail the save; in memory, neither would show.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class InventoryMergeStoreTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext
@@ -211,7 +212,11 @@ public sealed class InventoryMergeStoreTests(PostgresFixture postgres)
         Exception failure = await Assert.ThrowsAnyAsync<Exception>(() => importer.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.LockNotAvailable, Assert.IsType<PostgresException>(failure.GetBaseException()).SqlState);
     }
+}
 
+/// <summary>Model-only check for inventory merge references — needs no database server.</summary>
+public sealed class InventoryMergeModelTests
+{
     /// <summary>
     /// The merge store names every column that refers to an item. When this fails, a new reference was added: move it
     /// in <see cref="EfInventoryMergeStore.MoveReferencesAsync"/> (or refuse it, as bundles are), then list it here.
@@ -219,12 +224,12 @@ public sealed class InventoryMergeStoreTests(PostgresFixture postgres)
     [Fact]
     public void Every_column_that_refers_to_an_inventory_item_is_one_the_merge_handles()
     {
-        using HaulScoutDbContext db = postgres.NewContext(Guid.NewGuid());
+        using HaulScoutDbContext db = new(new DbContextOptionsBuilder<HaulScoutDbContext>().UseNpgsql("Host=unused").Options);
         string[] handled =
         [
             "AcquisitionLotItem.InventoryItemId", "BuyRecommendation.InventoryItemId", "CartLine.InventoryItemId",
             "ChannelListing.InventoryItemId", "Expense.InventoryItemId", "InventoryBundleComponent.BundleInventoryItemId",
-            "InventoryBundleComponent.ComponentInventoryItemId", "InventoryIssue.InventoryItemId", "InventoryPhoto.InventoryItemId", "ListingTask.InventoryItemId",
+            "InventoryBundleComponent.ComponentInventoryItemId", "InventoryIssue.InventoryItemId", "InventoryPhoto.InventoryItemId", "InventoryRecommendation.InventoryItemId", "ListingTask.InventoryItemId",
             "Listing.InventoryItemId", "MarketAnalysis.InventoryItemId", "MarketObservation.InventoryItemId", "OrderLine.InventoryItemId",
             "PlatformListing.ReconciledInventoryItemId", "PlatformOrderLine.InventoryItemId", "ResaleTask.InventoryItemId",
             "Sale.InventoryItemId", "SalesTaxUseEntry.InventoryItemId", "StoreListing.InventoryItemId", "StorefrontOffer.InventoryItemId",
