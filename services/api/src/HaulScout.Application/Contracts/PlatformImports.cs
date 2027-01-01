@@ -162,7 +162,8 @@ public sealed record PlatformOrderDeletedDto(Guid PlatformOrderId);
 public sealed record ResolvePlatformOrderCancellationRequest(
     PlatformOrderCancellationOutcome Outcome,
     string? Note = null,
-    decimal? NonRefundableFee = null);
+    decimal? NonRefundableFee = null,
+    bool RestockInventory = true);
 
 /// <summary>What settling the backlog would do. Shown before anything is written.</summary>
 /// <param name="PendingOrders">Orders currently waiting on a decision.</param>

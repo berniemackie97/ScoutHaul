@@ -87,7 +87,7 @@ public sealed class PlatformOrderCancellationService(
                 }
 
                 if (request.Outcome == PlatformOrderCancellationOutcome.Reversed
-                    && await ReverseSalesAsync(order, note, token) is AppResult<PlatformOrderDto> failure)
+                    && await ReverseSalesAsync(order, note, request.RestockInventory, token) is AppResult<PlatformOrderDto> failure)
                 {
                     throw new ReversalFailed(failure.Message ?? "That sale could not be reversed.");
                 }
@@ -108,7 +108,7 @@ public sealed class PlatformOrderCancellationService(
                     await store.SaveChangesAsync(token);
                 }
 
-                await CloseCancellationSyncIssuesAsync(order, request.Outcome, token);
+                await CloseCancellationSyncIssuesAsync(order, request.Outcome, request.RestockInventory, token);
                 return AppResult<PlatformOrderDto>.Ok(PlatformOrderDtoFactory.ToPlatformOrderDto(order));
             }, cancellationToken);
         }
@@ -125,6 +125,7 @@ public sealed class PlatformOrderCancellationService(
     private async Task<AppResult<PlatformOrderDto>?> ReverseSalesAsync(
         PlatformOrder order,
         string? reason,
+        bool restockInventory,
         CancellationToken cancellationToken)
     {
         if (order.ReconciledSaleGroupId is not Guid group)
@@ -136,9 +137,21 @@ public sealed class PlatformOrderCancellationService(
             ? $"{order.Platform} cancelled order {order.ExternalOrderId}."
             : reason.Trim();
 
-        foreach (Guid saleId in await store.ListLiveSaleIdsInGroupAsync(currentUser.OrganizationId, group, cancellationToken))
+        Guid[] orderItemIds = order.Lines
+            .Where(line => line.InventoryItemId.HasValue)
+            .Select(line => line.InventoryItemId!.Value)
+            .Distinct()
+            .ToArray();
+
+        // Scope cancellation to this platform order's own inventory items whenever mapped, so a shared/collided
+        // Order group can never accidentally cancel an unrelated item's live sale.
+        foreach (Guid saleId in await store.ListLiveSaleIdsInGroupAsync(
+            currentUser.OrganizationId,
+            group,
+            cancellationToken,
+            orderItemIds.Length > 0 ? orderItemIds : null))
         {
-            AppResult<bool> cancelled = await sales.CancelAsync(saleId, order.CancelledOnPlatformAt, note, cancellationToken);
+            AppResult<bool> cancelled = await sales.CancelAsync(saleId, order.CancelledOnPlatformAt, note, cancellationToken, restockInventory);
             if (cancelled.Status != AppResultStatus.Ok)
             {
                 return AppResult<PlatformOrderDto>.Validation(cancelled.Message ?? "That sale could not be reversed.");
@@ -151,6 +164,7 @@ public sealed class PlatformOrderCancellationService(
     private async Task CloseCancellationSyncIssuesAsync(
         PlatformOrder order,
         PlatformOrderCancellationOutcome outcome,
+        bool restockInventory,
         CancellationToken cancellationToken)
     {
         if (syncIssues is null || string.IsNullOrWhiteSpace(order.ExternalOrderId))
@@ -163,7 +177,9 @@ public sealed class PlatformOrderCancellationService(
         bool changed = false;
         DateTimeOffset now = clock.GetUtcNow();
         string resolution = outcome == PlatformOrderCancellationOutcome.Reversed
-            ? "Sale reversed and restocked."
+            ? restockInventory
+                ? "Sale reversed and restocked."
+                : "Sale reversed (inventory left out of stock)."
             : "Sale kept with reason.";
 
         foreach (SyncRunIssue issue in open)

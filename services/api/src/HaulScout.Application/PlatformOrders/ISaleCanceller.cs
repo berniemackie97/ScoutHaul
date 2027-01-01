@@ -9,5 +9,5 @@ namespace HaulScout.Application.PlatformOrders;
 /// </summary>
 public interface ISaleCanceller
 {
-    Task<AppResult<bool>> CancelAsync(Guid saleId, DateTimeOffset? occurredAt, string reason, CancellationToken cancellationToken);
+    Task<AppResult<bool>> CancelAsync(Guid saleId, DateTimeOffset? occurredAt, string reason, CancellationToken cancellationToken, bool restockInventory = true);
 }

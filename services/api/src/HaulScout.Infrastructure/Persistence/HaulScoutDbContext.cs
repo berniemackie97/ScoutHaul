@@ -1310,7 +1310,11 @@ public sealed class HaulScoutDbContext(
         {
             if (entry.State == EntityState.Added)
             {
-                entry.Entity.CreatedAt = now;
+                // Preserve historical placement timestamps set on marketplace Orders (e.g. PlatformOrder.OrderedAt).
+                if (entry.Entity is not Order || entry.Entity.CreatedAt == default)
+                {
+                    entry.Entity.CreatedAt = now;
+                }
                 entry.Entity.UpdatedAt = now;
             }
 

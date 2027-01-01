@@ -14754,6 +14754,7 @@ export interface components {
             note?: string | null;
             /** Format: double */
             nonRefundableFee?: number | null;
+            restockInventory?: boolean;
         };
         ResolveReturnRequest: {
             /** Format: double */
@@ -14934,6 +14935,7 @@ export interface components {
             reason?: string | null;
             carrier?: string | null;
             trackingNumber?: string | null;
+            restockInventory?: boolean;
         };
         SalesReferenceDataDto: {
             channels?: components["schemas"]["SaleChannelOptionDto"][] | null;

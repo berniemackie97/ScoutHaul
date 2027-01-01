@@ -363,7 +363,9 @@ public sealed class PlatformOrderIngestionService(
         }
 
         // Guard against UI button labels (e.g. eBay Seller Hub's "+ Add tracking") ever landing as tracking numbers.
-        if (trimmed.StartsWith('+') || trimmed.Contains("add tracking", StringComparison.OrdinalIgnoreCase) || !trimmed.Any(char.IsDigit))
+        if (trimmed.StartsWith('+')
+            || trimmed.Contains("add tracking", StringComparison.OrdinalIgnoreCase)
+            || (trimmed.Contains(' ') && !trimmed.Any(char.IsDigit)))
         {
             return null;
         }
@@ -425,12 +427,20 @@ public sealed class PlatformOrderIngestionService(
         }
 
         int setAside = 0;
+        bool trackingCleaned = false;
         List<string> stillRecorded = [];
         foreach (PlatformOrder order in await store.ListImportedOrdersByExternalIdsAsync(currentUser.OrganizationId, keys, cancellationToken))
         {
             if (order.Platform != channel)
             {
                 continue;
+            }
+
+            string? cleanedTracking = CleanTracking(order.TrackingNumber);
+            if (order.TrackingNumber != cleanedTracking)
+            {
+                order.TrackingNumber = cleanedTracking;
+                trackingCleaned = true;
             }
 
             if (order.Status == PlatformOrderStatus.Imported
@@ -449,7 +459,7 @@ public sealed class PlatformOrderIngestionService(
             }
         }
 
-        if (setAside > 0 || stillRecorded.Count > 0)
+        if (setAside > 0 || stillRecorded.Count > 0 || trackingCleaned)
         {
             await store.SaveChangesAsync(cancellationToken);
         }

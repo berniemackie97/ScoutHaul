@@ -23381,6 +23381,9 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "restockInventory": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -23886,6 +23889,9 @@
           "trackingNumber": {
             "type": "string",
             "nullable": true
+          },
+          "restockInventory": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

@@ -84,16 +84,16 @@ public sealed class SaleTransitionWorkflowService(
         sale.Status = request.Status;
         if (sale.InventoryItem is not null)
         {
-            // Never auto-restock an item if another live (non-cancelled/non-returned) sale already owns it
-            // (e.g., an eBay order cancelled on the same day the item legitimately sold on Poshmark).
-            bool ownedByAnotherLiveSale = request.Status == SaleStatus.Cancelled && await db.Sales.AnyAsync(
+            // Never auto-restock an item when the caller separated reversal from restock (e.g. lost/unverified stock),
+            // or if another live (non-cancelled/non-returned) sale already owns it (e.g. eBay canceled, Poshmark sold).
+            bool skipRestock = request.Status == SaleStatus.Cancelled && (!request.RestockInventory || await db.Sales.AnyAsync(
                 other => other.OrganizationId == currentUser.OrganizationId
                     && other.InventoryItemId == sale.InventoryItemId
                     && other.Id != sale.Id
                     && !SaleWorkflow.InventoryReleaseStatuses.Contains(other.Status),
-                cancellationToken);
+                cancellationToken));
 
-            if (!ownedByAnotherLiveSale)
+            if (!skipRestock)
             {
                 if (request.Status != SaleStatus.ReturnRequested)
                 {
@@ -116,7 +116,7 @@ public sealed class SaleTransitionWorkflowService(
             }
         }
 
-        if (sale.Listing is not null && request.Status == SaleStatus.Cancelled)
+        if (sale.Listing is not null && request.Status == SaleStatus.Cancelled && request.RestockInventory)
         {
             sale.Listing.Status = ListingStatus.Active;
             sale.Listing.EndedAt = null;
@@ -165,6 +165,10 @@ public sealed class SaleTransitionWorkflowService(
             if (request.Status == SaleStatus.Shipped) sale.Order.ShippedAt ??= occurredAt;
             if (request.Status == SaleStatus.Delivered) sale.Order.DeliveredAt ??= occurredAt;
             await orderWriter.SyncSalesOrderAsync(sale.Order, [sale], cancellationToken);
+            if (request.Status == SaleStatus.Cancelled && sale.Order.Status == OrderStatus.Cancelled)
+            {
+                sale.Order.CancelledAt ??= occurredAt;
+            }
         }
 
         await saleState.AddCorrectionAsync(

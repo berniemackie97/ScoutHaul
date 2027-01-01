@@ -428,6 +428,31 @@ describe("a Depop sales scan", () => {
     expect(muchLater.read).toHaveLength(1);
   });
 
+  it("ignores legacy unversioned sale cache entries so upgraded builds re-read receipts with new parsers", async () => {
+    const memory = memoryInMap();
+    await memory.set("sale:475700000001", {
+      stamp: "2026-09-20|Delivered|1|9.15",
+      order: { externalOrderId: "475700000001", fulfillmentStage: "Delivered", payoutAmount: 9.15, shippingCost: null },
+      readAt: now.getTime(),
+    });
+    const context = depop(answer([{ id: "475700000001" }]), memory);
+
+    const scan = await depopAdapter.scanSales(context, first, seller);
+
+    expect(context.read).toHaveLength(2);
+    expect(scan.orders[0]?.shippingCost).toBe(1.99);
+  });
+
+  it("re-reads a settled sale's receipt during an explicit history backfill", async () => {
+    const memory = memoryInMap();
+    await depopAdapter.scanSales(depop(answer([{ id: "475700000001" }]), memory), first, seller);
+    const backfill = depop(answer([{ id: "475700000001" }]), memory);
+
+    await depopAdapter.scanSales(backfill, { from: new Date("2026-09-01T00:00:00Z"), cursor: null }, seller);
+
+    expect(backfill.read).toHaveLength(2);
+  });
+
   it("reads a few receipts per scan and says the rest come next", async () => {
     const sales = Array.from({ length: 17 }, (_, index) => ({ id: String(475700000100 + index) }));
     const context = depop(answer(sales));

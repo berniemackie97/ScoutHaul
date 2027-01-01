@@ -37,6 +37,9 @@ const stallsToStop = 2;
 /** A shop's own listings, drawn in after the page loads. */
 const shopGridSelector = 'ol li a[href^="/products/"]';
 
+/** Bump whenever Depop receipt parsing changes so stale cached receipts from older builds are re-read cleanly. */
+export const saleMemoryVersion = 2;
+
 /** A receipt whose sale is still open is read again after this long: its payout and parcel change without its row. */
 const openReceiptRefreshMs = 6 * 60 * 60 * 1000;
 
@@ -153,9 +156,9 @@ export const depopAdapter: MarketplaceAdapter = {
         continue;
       }
 
-      const key = `sale:${row.id}`;
+      const key = `sale:v${saleMemoryVersion}:${row.id}`;
       const known = await context.memory.get<RememberedSale>(key);
-      if (known && current(known, row, now.getTime())) {
+      if (since === null && known && current(known, row, now.getTime())) {
         orders.push(known.order);
         continue;
       }

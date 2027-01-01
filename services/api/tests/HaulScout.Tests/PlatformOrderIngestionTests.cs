@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HaulScout.Api.Controllers;
+using HaulScout.Api.Mapping;
 using HaulScout.Api.Services;
 using HaulScout.Application.Common;
 using HaulScout.Application.Contracts;
@@ -1403,5 +1404,215 @@ Brass Lamp,377251318593,1,$0.00,$0.00,$0.00,$0.00,$0.00,$12.34,$0.00,$0.00,$16.9
         await controller.Ingest(new IngestPlatformOrdersRequest("Depop", [DepopScan(itemsPrice: 12m)]), CancellationToken.None);
 
         Assert.Equal(2, await db.PlatformOrders.CountAsync());
+    }
+
+    [Fact]
+    public async Task Reconciling_a_delivered_vinted_order_preserves_original_placed_date_and_delivered_stage_without_timestamp()
+    {
+        var (db, org, user) = NewContext(nameof(Reconciling_a_delivered_vinted_order_preserves_original_placed_date_and_delivered_stage_without_timestamp));
+        await using var _ = db;
+        var controller = NewController(db, org, user);
+        var item = SeedItem(db, org, "Vinted Jacket", 12m);
+        DateTimeOffset dec3 = new(2026, 12, 3, 18, 0, 0, TimeSpan.Zero);
+
+        IngestPlatformOrderInput vintedDelivered = new(
+            ExternalOrderId: "24914157667",
+            OrderedAt: dec3,
+            ItemsSubtotal: 22m,
+            ShippingCharged: 0m,
+            TaxCollected: 0m,
+            FeeTotal: 0m,
+            Lines: [new IngestPlatformOrderLineInput("Vinted Jacket", 22m, 1, "item-24914157667")],
+            Platform: "Vinted",
+            PayoutAmount: 22m,
+            PaidAt: dec3,
+            FulfillmentStage: PlatformFulfillmentStage.Delivered);
+
+        await controller.Ingest(new IngestPlatformOrdersRequest("Vinted", [vintedDelivered]), CancellationToken.None);
+        PlatformOrder imported = await db.PlatformOrders.Include(o => o.Lines).SingleAsync();
+        await controller.Reconcile(
+            imported.Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(imported.Lines.Single().Id, item.Id)]),
+            CancellationToken.None);
+
+        Order salesOrder = await db.Orders.SingleAsync();
+        Assert.Equal(dec3, salesOrder.CreatedAt);
+        Assert.Equal(OrderStatus.Delivered, salesOrder.Status);
+        Assert.Equal(FulfillmentStatus.Fulfilled, salesOrder.FulfillmentStatus);
+        Assert.Equal(OrderWorkflowStage.Delivered, OrderWorkflow.StageFor(salesOrder.ToWorkflowFacts()));
+    }
+
+    [Fact]
+    public async Task Two_ebay_orders_with_placeholder_tracking_never_coalesce_into_one_order()
+    {
+        var (db, org, user) = NewContext(nameof(Two_ebay_orders_with_placeholder_tracking_never_coalesce_into_one_order));
+        await using var _ = db;
+        var controller = NewController(db, org, user);
+        var wawa = SeedItem(db, org, "Wawa Shirt", 3m);
+        var sonoma = SeedItem(db, org, "Sonoma Jacket", 10m);
+        DateTimeOffset dec1 = new(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+
+        await controller.Ingest(new IngestPlatformOrdersRequest("eBay", [
+            new IngestPlatformOrderInput(
+                ExternalOrderId: "23-15482-63246",
+                OrderedAt: dec1,
+                ItemsSubtotal: 8m,
+                ShippingCharged: 6.73m,
+                TaxCollected: 0.76m,
+                FeeTotal: 2.37m,
+                Lines: [new IngestPlatformOrderLineInput("Wawa Shirt", 8m, 1, "ebay-wawa")],
+                Platform: "eBay",
+                TrackingNumber: "+ Add tracking",
+                BuyerReference: "buyer_wawa"),
+            new IngestPlatformOrderInput(
+                ExternalOrderId: "08-15510-07459",
+                OrderedAt: dec1,
+                ItemsSubtotal: 25.50m,
+                ShippingCharged: 8.39m,
+                TaxCollected: 1.35m,
+                FeeTotal: 4.88m,
+                Lines: [new IngestPlatformOrderLineInput("Sonoma Jacket", 25.50m, 1, "ebay-sonoma")],
+                Platform: "eBay",
+                TrackingNumber: "+ Add tracking",
+                BuyerReference: "buyer_sonoma"),
+        ]), CancellationToken.None);
+
+        List<PlatformOrder> imported = await db.PlatformOrders.Include(o => o.Lines).OrderBy(o => o.ExternalOrderId).ToListAsync();
+        await controller.Reconcile(
+            imported[0].Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(imported[0].Lines.Single().Id, sonoma.Id)]),
+            CancellationToken.None);
+        await controller.Reconcile(
+            imported[1].Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(imported[1].Lines.Single().Id, wawa.Id)]),
+            CancellationToken.None);
+
+        List<Order> orders = await db.Orders.OrderBy(o => o.ExternalOrderId).ToListAsync();
+        Assert.Equal(2, orders.Count);
+        Assert.Equal(new string?[] { "08-15510-07459", "23-15482-63246" }, orders.Select(o => o.ExternalOrderId).ToArray());
+        Assert.All(orders, order => Assert.Null(order.TrackingNumber));
+    }
+
+    [Fact]
+    public async Task Reconciling_an_ebay_order_refuses_to_overwrite_a_live_poshmark_sale_for_the_same_item()
+    {
+        var (db, org, user) = NewContext(nameof(Reconciling_an_ebay_order_refuses_to_overwrite_a_live_poshmark_sale_for_the_same_item));
+        await using var _ = db;
+        var controller = NewController(db, org, user);
+        var sonoma = SeedItem(db, org, "Sonoma Jacket", 10m);
+        DateTimeOffset dec1 = new(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+
+        await controller.Ingest(new IngestPlatformOrdersRequest("Poshmark", [
+            new IngestPlatformOrderInput(
+                ExternalOrderId: "6b0ef74880cb1ee977f72e00",
+                OrderedAt: dec1,
+                ItemsSubtotal: 25m,
+                ShippingCharged: 0m,
+                TaxCollected: 0m,
+                FeeTotal: 5m,
+                Lines: [new IngestPlatformOrderLineInput("Sonoma Jacket", 25m, 1, "posh-sonoma")],
+                Platform: "Poshmark",
+                PayoutAmount: 20m),
+        ]), CancellationToken.None);
+        PlatformOrder posh = await db.PlatformOrders.Include(o => o.Lines).SingleAsync(o => o.Platform == "Poshmark");
+        await controller.Reconcile(
+            posh.Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(posh.Lines.Single().Id, sonoma.Id)]),
+            CancellationToken.None);
+
+        await controller.Ingest(new IngestPlatformOrdersRequest("eBay", [
+            new IngestPlatformOrderInput(
+                ExternalOrderId: "08-15510-07459",
+                OrderedAt: dec1,
+                ItemsSubtotal: 25.50m,
+                ShippingCharged: 8.39m,
+                TaxCollected: 1.35m,
+                FeeTotal: 4.88m,
+                Lines: [new IngestPlatformOrderLineInput("Sonoma Jacket", 25.50m, 1, "ebay-sonoma")],
+                Platform: "eBay"),
+        ]), CancellationToken.None);
+        PlatformOrder ebay = await db.PlatformOrders.Include(o => o.Lines).SingleAsync(o => o.Platform == "eBay");
+
+        ActionResult<PlatformOrderReconcileResultDto> attempt = await controller.Reconcile(
+            ebay.Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(ebay.Lines.Single().Id, sonoma.Id)]),
+            CancellationToken.None);
+
+        ObjectResult conflict = Assert.IsType<ObjectResult>(attempt.Result);
+        Assert.Equal(409, conflict.StatusCode);
+        Sale intact = await db.Sales.SingleAsync();
+        Assert.Equal("Poshmark", intact.Platform);
+        Assert.Equal(25m, intact.SoldPrice);
+        Assert.Equal(5m, intact.PlatformFees);
+    }
+
+    [Fact]
+    public async Task Reversing_a_cancelled_order_can_keep_inventory_out_of_stock_and_records_residual_fee()
+    {
+        var (db, org, user) = NewContext(nameof(Reversing_a_cancelled_order_can_keep_inventory_out_of_stock_and_records_residual_fee));
+        await using var _ = db;
+        var controller = NewController(db, org, user);
+        var vest = SeedItem(db, org, "Duck Head Denim Vest", 4m);
+        DateTimeOffset dec1 = new(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+
+        await controller.Ingest(new IngestPlatformOrdersRequest("eBay", [
+            new IngestPlatformOrderInput(
+                ExternalOrderId: "23-15482-63246",
+                OrderedAt: dec1,
+                ItemsSubtotal: 8m,
+                ShippingCharged: 6.73m,
+                TaxCollected: 0.76m,
+                FeeTotal: 2.37m,
+                Lines: [new IngestPlatformOrderLineInput("Duck Head Denim Vest", 8m, 1, "ebay-vest")],
+                Platform: "eBay"),
+        ]), CancellationToken.None);
+        PlatformOrder ebay = await db.PlatformOrders.Include(o => o.Lines).SingleAsync();
+        await controller.Reconcile(
+            ebay.Id,
+            new ReconcilePlatformOrderRequest([new ReconcilePlatformOrderLineMap(ebay.Lines.Single().Id, vest.Id)]),
+            CancellationToken.None);
+
+        var currentUser = new StubCurrentUser(org, user);
+        var suggestionService = new PlatformOrderSuggestionService(new EfPlatformOrderSuggestionStore(db, currentUser));
+        var orderAssembler = new OrderAssembler(db, currentUser);
+        var store = new EfPlatformOrderStore(db, orderAssembler);
+        var workflow = new PlatformOrderWorkflowService(store, currentUser, suggestionService);
+        var autoMatch = new PlatformOrderAutoMatchService(suggestionService, workflow, store, currentUser);
+        var ingestion = new PlatformOrderIngestionService(store, currentUser, suggestionService, workflow, autoMatch);
+
+        await ingestion.ApplyCancellationsAsync("eBay", ["23-15482-63246"], CancellationToken.None);
+
+        var transitions = new SaleTransitionWorkflowService(
+            db,
+            currentUser,
+            orderAssembler,
+            new SaleFinancialStateService(db, currentUser));
+        var cancellation = new PlatformOrderCancellationService(
+            store,
+            currentUser,
+            new SaleTransitionCanceller(transitions),
+            new EfUnitOfWork(db),
+            TimeProvider.System);
+
+        AppResult<PlatformOrderDto> decision = await cancellation.DecideAsync(
+            ebay.Id,
+            new ResolvePlatformOrderCancellationRequest(
+                PlatformOrderCancellationOutcome.Reversed,
+                Note: "Canceled on eBay; physical stock unverified",
+                NonRefundableFee: 0.40m,
+                RestockInventory: false),
+            CancellationToken.None);
+
+        Assert.Equal(AppResultStatus.Ok, decision.Status);
+        Sale reversedSale = await db.Sales.SingleAsync();
+        Assert.Equal(SaleStatus.Cancelled, reversedSale.Status);
+        Order closedOrder = await db.Orders.SingleAsync();
+        Assert.Equal(OrderStatus.Cancelled, closedOrder.Status);
+        Assert.NotNull(closedOrder.CancelledAt);
+        // Reversal separated from restock: item stays Sold (out of available stock) instead of guessing stock.
+        Assert.Equal(InventoryStatus.Sold, (await db.InventoryItems.SingleAsync(i => i.Id == vest.Id)).Status);
+        Expense residualFee = await db.Expenses.SingleAsync();
+        Assert.Equal(ExpenseCategory.PaymentFee, residualFee.Category);
+        Assert.Equal(0.40m, residualFee.Amount);
     }
 }

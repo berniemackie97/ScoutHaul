@@ -393,8 +393,8 @@ public static class DtoMapping
         HasCarrier: !string.IsNullOrWhiteSpace(item.ShippingCarrier),
         HasTrackingNumber: !string.IsNullOrWhiteSpace(item.TrackingNumber),
         HasShippingAddress: !string.IsNullOrWhiteSpace(item.ShipToLine1),
-        IsShipped: item.ShippedAt is not null,
-        IsDelivered: item.DeliveredAt is not null,
+        IsShipped: item.ShippedAt is not null || item.Status is OrderStatus.Shipped or OrderStatus.Delivered,
+        IsDelivered: item.DeliveredAt is not null || item.Status == OrderStatus.Delivered,
         hasOpenReturn,
         Order.ChannelHandlesShipping(item.Channel));
 
