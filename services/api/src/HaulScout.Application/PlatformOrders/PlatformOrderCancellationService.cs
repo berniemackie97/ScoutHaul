@@ -58,9 +58,13 @@ public sealed class PlatformOrderCancellationService(
             return AppResult<PlatformOrderDto>.Validation("Keeping a cancelled sale needs a reason.");
         }
 
-        if (request.NonRefundableFee is < 0m or > 10_000m)
+        if (request.NonRefundableFee is decimal rawFee)
         {
-            return AppResult<PlatformOrderDto>.Validation("Non-refundable fee must be between $0.00 and $10,000.00.");
+            decimal roundedFee = decimal.Round(rawFee, 2, MidpointRounding.AwayFromZero);
+            if (rawFee is < 0m or > 10_000m || rawFee != roundedFee)
+            {
+                return AppResult<PlatformOrderDto>.Validation("Non-refundable fee must be a valid dollar-and-cents amount between $0.00 and $10,000.00.");
+            }
         }
 
         string? note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();

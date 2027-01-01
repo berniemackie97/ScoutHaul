@@ -82,11 +82,12 @@ public sealed class SaleTransitionWorkflowService(
         SaleStatus previousStatus = sale.Status;
         string before = SaleFinancialStateService.Snapshot(sale);
         sale.Status = request.Status;
+        bool skipRestock = false;
         if (sale.InventoryItem is not null)
         {
             // Never auto-restock an item when the caller separated reversal from restock (e.g. lost/unverified stock),
             // or if another live (non-cancelled/non-returned) sale already owns it (e.g. eBay canceled, Poshmark sold).
-            bool skipRestock = request.Status == SaleStatus.Cancelled && (!request.RestockInventory || await db.Sales.AnyAsync(
+            skipRestock = request.Status == SaleStatus.Cancelled && (!request.RestockInventory || await db.Sales.AnyAsync(
                 other => other.OrganizationId == currentUser.OrganizationId
                     && other.InventoryItemId == sale.InventoryItemId
                     && other.Id != sale.Id
@@ -105,18 +106,50 @@ public sealed class SaleTransitionWorkflowService(
                     sale.InventoryItem.SoldAt = null;
                 }
 
-                InventoryStatePropagation.ApplyBundleComponentInventoryStatus(
-                    sale.InventoryItem,
-                    request.Status == SaleStatus.Cancelled
-                        ? InventoryStatus.Bundled
-                        : request.Status == SaleStatus.ReturnRequested
-                            ? sale.InventoryItem.Status
-                            : SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue),
-                    request.Status == SaleStatus.Cancelled ? null : sale.SoldAt);
+                Guid[] componentIds = sale.InventoryItem.BundleComponents
+                    .Select(component => component.ComponentInventoryItemId)
+                    .Distinct()
+                    .ToArray();
+                HashSet<Guid> liveOwnedComponentIds = request.Status == SaleStatus.Cancelled && componentIds.Length > 0
+                    ? (await db.Sales
+                        .Where(other => other.OrganizationId == currentUser.OrganizationId
+                            && componentIds.Contains(other.InventoryItemId)
+                            && other.Id != sale.Id
+                            && !SaleWorkflow.InventoryReleaseStatuses.Contains(other.Status))
+                        .Select(other => other.InventoryItemId)
+                        .Distinct()
+                        .ToListAsync(cancellationToken))
+                        .ToHashSet()
+                    : [];
+
+                if (liveOwnedComponentIds.Count == 0)
+                {
+                    InventoryStatePropagation.ApplyBundleComponentInventoryStatus(
+                        sale.InventoryItem,
+                        request.Status == SaleStatus.Cancelled
+                            ? InventoryStatus.Bundled
+                            : request.Status == SaleStatus.ReturnRequested
+                                ? sale.InventoryItem.Status
+                                : SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue),
+                        request.Status == SaleStatus.Cancelled ? null : sale.SoldAt);
+                }
+                else
+                {
+                    foreach (InventoryBundleComponent component in sale.InventoryItem.BundleComponents)
+                    {
+                        if (component.ComponentInventoryItem is null || liveOwnedComponentIds.Contains(component.ComponentInventoryItemId))
+                        {
+                            continue;
+                        }
+
+                        component.ComponentInventoryItem.Status = InventoryStatus.Bundled;
+                        component.ComponentInventoryItem.SoldAt = null;
+                    }
+                }
             }
         }
 
-        if (sale.Listing is not null && request.Status == SaleStatus.Cancelled && request.RestockInventory)
+        if (sale.Listing is not null && request.Status == SaleStatus.Cancelled && request.RestockInventory && !skipRestock)
         {
             sale.Listing.Status = ListingStatus.Active;
             sale.Listing.EndedAt = null;

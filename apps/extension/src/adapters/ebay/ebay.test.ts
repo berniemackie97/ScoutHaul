@@ -435,6 +435,7 @@ describe("the eBay adapter", () => {
     expect(cleanTracking("9400100000000000000000")).toBe("9400100000000000000000");
 
     expect(isCancelledOrder({ status: "Canceled", subStatus: "Canceled on Dec 1" })).toBe(true);
+    expect(isCancelledOrder({ status: "Cancellation requested", subStatus: "Buyer requested cancellation" })).toBe(false);
     expect(isCancelledOrder({ status: "Shipped", subStatus: "Partially refunded" })).toBe(false);
 
     const canceled: FixtureOrder = {

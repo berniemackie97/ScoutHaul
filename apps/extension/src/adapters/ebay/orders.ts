@@ -106,16 +106,16 @@ export function cleanTracking(raw: string | null | undefined): string | null {
 }
 
 /**
- * Full order cancellation as Seller Hub reports it. Explicitly excludes partial refunds so partially refunded
- * live sales are never mistakenly treated as full cancellations.
+ * Full confirmed order cancellation as Seller Hub reports it. Explicitly excludes partial refunds and
+ * pending/buyer-requested cancellations so live or undecided sales are never mistakenly treated as cancelled.
  */
 export function isCancelledOrder(row: Pick<EbayOrderRow, "status" | "subStatus">): boolean {
   const combined = `${row.status ?? ""} ${row.subStatus ?? ""}`;
-  if (/\bpartial/i.test(combined)) {
+  if (/\bpartial/i.test(combined) || /\b(?:request(?:ed)?|pending)\b/i.test(combined)) {
     return false;
   }
 
-  return /\bcancel(?:l?ed|lation)\b/i.test(combined);
+  return /\bcancel(?:l?ed)\b|\border\s+cancel(?:l)?ation\b/i.test(combined);
 }
 
 /**

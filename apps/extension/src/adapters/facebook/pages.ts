@@ -25,12 +25,12 @@ export function isSignInUrl(url: string): boolean {
 }
 
 export function isChallengeBody(body: string): boolean {
-  // Never false-positive on normal hydrated Facebook pages whose bundled JS mentions checkpoint/2FA identifiers.
-  if (sessionFromHtml(body)?.signedIn === true || body.includes("marketplace_listing_title")) {
-    return false;
+  // Check explicit human security-check prompts first so a real challenge page is never bypassed.
+  if (/Enter the characters you see|Please complete this security check|Confirm your identity/i.test(body)) {
+    return true;
   }
 
-  return /Enter the characters you see|Please complete this security check|Confirm your identity/i.test(body);
+  return false;
 }
 
 export function isSignInBody(body: string): boolean {

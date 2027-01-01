@@ -143,8 +143,20 @@ export const ebayAdapter: MarketplaceAdapter = {
       }
     }
 
+    // Collect confirmed cancellations across all fetched rows (even if originally placed before the routine window)
+    // so older orders cancelled today still reach HaulScout without waiting for a manual backfill.
+    const cancelledOrderIds: string[] = [];
+    const activeRows: EbayOrderRow[] = [];
+    for (const row of rows) {
+      if (isCancelledOrder(row)) {
+        cancelledOrderIds.push(row.orderId);
+      } else {
+        activeRows.push(row);
+      }
+    }
+
     // An older order whose parcel moved inside the window is read again, so its delivery reaches the order.
-    const wanted = rows.filter((row) => {
+    const wanted = activeRows.filter((row) => {
       const at = saleTime(row.created, now);
       return at === null || at >= from || movedSince(row, from, now);
     });
@@ -175,22 +187,21 @@ export const ebayAdapter: MarketplaceAdapter = {
     }
 
     const orders: IngestOrder[] = [];
-    const cancelledOrderIds: string[] = [];
     const issues: RunIssue[] = [...gaps];
     let newest = Number.NEGATIVE_INFINITY;
     // The loop's place must not move past an order that was refused, or it would never be read again.
     let oldestRefused = Number.POSITIVE_INFINITY;
     let refused = false;
     let timeless = false;
-    for (const row of wanted) {
+    for (const row of rows) {
       if (isCancelledOrder(row)) {
-        cancelledOrderIds.push(row.orderId);
         const at = saleTime(row.created, now);
-        if (at) {
+        if (at && at >= from) {
           newest = Math.max(newest, at.getTime());
         }
-        continue;
       }
+    }
+    for (const row of wanted) {
 
       const { order, issues: rowIssues } = toIngestOrder(row, ledger.get(row.orderId), now);
       issues.push(...rowIssues);
