@@ -23376,6 +23376,11 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "nonRefundableFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false

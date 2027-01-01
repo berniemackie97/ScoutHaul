@@ -25,7 +25,12 @@ export function isSignInUrl(url: string): boolean {
 }
 
 export function isChallengeBody(body: string): boolean {
-  return /checkpoint_title|two_step_verification|Enter the characters you see|Please complete this security check/i.test(body);
+  // Never false-positive on normal hydrated Facebook pages whose bundled JS mentions checkpoint/2FA identifiers.
+  if (sessionFromHtml(body)?.signedIn === true || body.includes("marketplace_listing_title")) {
+    return false;
+  }
+
+  return /Enter the characters you see|Please complete this security check|Confirm your identity/i.test(body);
 }
 
 export function isSignInBody(body: string): boolean {

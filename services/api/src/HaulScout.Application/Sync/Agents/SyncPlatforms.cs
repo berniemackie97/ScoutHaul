@@ -109,7 +109,7 @@ public static class SyncPlatforms
     public static readonly SyncPlatform FacebookMarketplace = new(
         "Facebook Marketplace",
         [SyncLoopKind.Listings],
-        HistoryDays: 3650,
+        HistoryDays: 0,
         SuggestedSalesMinutes: 60,
         MinSalesMinutes: 30,
         SuggestedListingsMinutes: 240,

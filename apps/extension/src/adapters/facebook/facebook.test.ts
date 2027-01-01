@@ -99,5 +99,15 @@ describe("Facebook Marketplace adapter", () => {
     await expect(
       facebookMarketplaceAdapter.detectSession(ctx(pageOf('<input name="email"><input name="pass">', "https://www.facebook.com/login/"))),
     ).rejects.toMatchObject({ kind: "SignedOut" } satisfies Partial<AdapterError>);
+
+    // Bundled React JS on a normal signed-in page contains strings like checkpoint_title / two_step_verification.
+    const normalWithJsTokens = `${sellingHtml}<script>var s="checkpoint_title two_step_verification";</script>`;
+    await expect(
+      facebookMarketplaceAdapter.detectSession(ctx(pageOf(normalWithJsTokens))),
+    ).resolves.toEqual({
+      signedIn: true,
+      username: "Bernie Lorente",
+      marketplaceUserId: "100071164664187",
+    });
   });
 });

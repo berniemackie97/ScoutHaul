@@ -42,6 +42,7 @@ export function CancelledAfterSalePanel({ orders }: { orders: PlatformOrder[] })
 function CancelledOrder({ order }: { order: PlatformOrder }) {
   const [state, submit, pending] = useActionState(resolveCancellation, idle);
   const [note, setNote] = useState("");
+  const [nonRefundableFee, setNonRefundableFee] = useState("");
   const { confirm, dialog } = useConfirm();
 
   return (
@@ -81,6 +82,22 @@ function CancelledOrder({ order }: { order: PlatformOrder }) {
             }}
             className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
             placeholder="e.g. buyer paid by bank transfer instead"
+          />
+        </label>
+        <label className="w-40 text-xs">
+          <span className="text-muted-foreground">Non-refundable fee ($)</span>
+          <input
+            name="nonRefundableFee"
+            type="number"
+            min="0"
+            step="0.01"
+            value={nonRefundableFee}
+            onChange={(event) => setNonRefundableFee(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.preventDefault();
+            }}
+            className="mt-1 h-9 w-full rounded-md border px-2 text-sm tabular-nums"
+            placeholder="0.00"
           />
         </label>
         <Button

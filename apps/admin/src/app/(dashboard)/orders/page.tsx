@@ -179,12 +179,26 @@ export default async function OrdersPage({
         orders={orders}
         emptyLabel={
           search
-            ? "No orders match that search."
+            ? "No reconciled orders match that search."
             : active === "All"
               ? "No orders yet."
               : `Nothing in “${QUEUES.find((queue) => queue.key === active)?.label}”.`
         }
       />
+
+      {search && orders.length === 0 ? (
+        <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
+          <p className="text-muted-foreground">
+            <strong className="text-foreground">{search}</strong> may still be waiting to be matched or settled as a cancellation.
+          </p>
+          <Link
+            href="/imports/orders"
+            className="text-foreground inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-4 hover:opacity-80"
+          >
+            Open Imports → Orders →
+          </Link>
+        </div>
+      ) : null}
 
       <Pager page={data?.page ?? 1} pageCount={data?.pageCount ?? 1} total={data?.total ?? 0} noun="order" />
     </div>

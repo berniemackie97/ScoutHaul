@@ -131,9 +131,21 @@ export function requestStatus(
         return { label: "Waiting for a browser", tone: "warning", note: "No browser with HaulScout Sync is online. It starts when one is." };
       }
 
-      return !account || account.health === "Ready"
-        ? { label: "Queued", tone: "info", note: "Starting in a moment." }
-        : { label: "Waiting", tone: "warning", note: `${account.healthMessage ?? ""} It starts by itself after.`.trim() };
+      if (!account || account.health === "Ready") {
+        return { label: "Queued", tone: "info", note: "Starting in a moment." };
+      }
+
+      const healthNote = (account.healthMessage ?? "").trim();
+      const alreadySaysAuto = /by itself|automatically|resumes/i.test(healthNote);
+      return {
+        label: "Waiting",
+        tone: "warning",
+        note: healthNote
+          ? alreadySaysAuto
+            ? healthNote
+            : `${healthNote} It starts by itself after.`
+          : "It starts by itself after.",
+      };
     case "Running":
       return { label: request.runningOn ? `Running on ${request.runningOn}` : "Running", tone: "info", note: null };
     case "Succeeded":
@@ -176,7 +188,7 @@ export function platformSummary(settings: SyncPlatformSettings): { syncs: string
         ? "Listings only"
         : "Nothing yet";
   const days = settings.historyDays ?? 0;
-  const history = days === 0
+  const history = !loops.includes("Sales") || days === 0
     ? "No sales history"
     : days >= 365
       ? `${Math.round(days / 365)} years of sales history`

@@ -14752,6 +14752,8 @@ export interface components {
         ResolvePlatformOrderCancellationRequest: {
             outcome?: components["schemas"]["PlatformOrderCancellationOutcome"];
             note?: string | null;
+            /** Format: double */
+            nonRefundableFee?: number | null;
         };
         ResolveReturnRequest: {
             /** Format: double */

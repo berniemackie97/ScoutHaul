@@ -84,24 +84,36 @@ public sealed class SaleTransitionWorkflowService(
         sale.Status = request.Status;
         if (sale.InventoryItem is not null)
         {
-            if (request.Status != SaleStatus.ReturnRequested)
-            {
-                sale.InventoryItem.Status = SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue);
-            }
+            // Never auto-restock an item if another live (non-cancelled/non-returned) sale already owns it
+            // (e.g., an eBay order cancelled on the same day the item legitimately sold on Poshmark).
+            bool ownedByAnotherLiveSale = request.Status == SaleStatus.Cancelled && await db.Sales.AnyAsync(
+                other => other.OrganizationId == currentUser.OrganizationId
+                    && other.InventoryItemId == sale.InventoryItemId
+                    && other.Id != sale.Id
+                    && !SaleWorkflow.InventoryReleaseStatuses.Contains(other.Status),
+                cancellationToken);
 
-            if (request.Status == SaleStatus.Cancelled)
+            if (!ownedByAnotherLiveSale)
             {
-                sale.InventoryItem.SoldAt = null;
-            }
+                if (request.Status != SaleStatus.ReturnRequested)
+                {
+                    sale.InventoryItem.Status = SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue);
+                }
 
-            InventoryStatePropagation.ApplyBundleComponentInventoryStatus(
-                sale.InventoryItem,
-                request.Status == SaleStatus.Cancelled
-                    ? InventoryStatus.Bundled
-                    : request.Status == SaleStatus.ReturnRequested
-                        ? sale.InventoryItem.Status
-                        : SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue),
-                request.Status == SaleStatus.Cancelled ? null : sale.SoldAt);
+                if (request.Status == SaleStatus.Cancelled)
+                {
+                    sale.InventoryItem.SoldAt = null;
+                }
+
+                InventoryStatePropagation.ApplyBundleComponentInventoryStatus(
+                    sale.InventoryItem,
+                    request.Status == SaleStatus.Cancelled
+                        ? InventoryStatus.Bundled
+                        : request.Status == SaleStatus.ReturnRequested
+                            ? sale.InventoryItem.Status
+                            : SaleWorkflow.InventoryStatusFor(request.Status, sale.ListingId.HasValue),
+                    request.Status == SaleStatus.Cancelled ? null : sale.SoldAt);
+            }
         }
 
         if (sale.Listing is not null && request.Status == SaleStatus.Cancelled)

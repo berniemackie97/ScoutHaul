@@ -58,6 +58,11 @@ public sealed class PlatformOrderCancellationService(
             return AppResult<PlatformOrderDto>.Validation("Keeping a cancelled sale needs a reason.");
         }
 
+        if (request.NonRefundableFee is < 0m or > 10_000m)
+        {
+            return AppResult<PlatformOrderDto>.Validation("Non-refundable fee must be between $0.00 and $10,000.00.");
+        }
+
         string? note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (note is not null && note.Length > PlatformOrder.CancellationNoteLimit)
         {
@@ -85,6 +90,22 @@ public sealed class PlatformOrderCancellationService(
                     && await ReverseSalesAsync(order, note, token) is AppResult<PlatformOrderDto> failure)
                 {
                     throw new ReversalFailed(failure.Message ?? "That sale could not be reversed.");
+                }
+
+                if (request.Outcome == PlatformOrderCancellationOutcome.Reversed
+                    && request.NonRefundableFee is decimal residualFee and > 0m)
+                {
+                    store.AddExpense(new Expense
+                    {
+                        OrganizationId = currentUser.OrganizationId,
+                        InventoryItemId = order.Lines.FirstOrDefault(line => line.InventoryItemId.HasValue)?.InventoryItemId,
+                        Category = ExpenseCategory.PaymentFee,
+                        Amount = decimal.Round(residualFee, 2, MidpointRounding.AwayFromZero),
+                        OccurredAt = order.CancelledOnPlatformAt ?? clock.GetUtcNow(),
+                        Description = Text.Fit($"{order.Platform} non-refundable cancellation fee (order {order.ExternalOrderId})", 300)
+                            ?? "Marketplace cancellation fee",
+                    });
+                    await store.SaveChangesAsync(token);
                 }
 
                 await CloseCancellationSyncIssuesAsync(order, request.Outcome, token);

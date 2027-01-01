@@ -159,7 +159,10 @@ public sealed record PlatformOrderDeletedDto(Guid PlatformOrderId);
 /// What to do about an order the marketplace cancelled after it was recorded as a sale: undo the sale, or keep it
 /// and say why.
 /// </summary>
-public sealed record ResolvePlatformOrderCancellationRequest(PlatformOrderCancellationOutcome Outcome, string? Note = null);
+public sealed record ResolvePlatformOrderCancellationRequest(
+    PlatformOrderCancellationOutcome Outcome,
+    string? Note = null,
+    decimal? NonRefundableFee = null);
 
 /// <summary>What settling the backlog would do. Shown before anything is written.</summary>
 /// <param name="PendingOrders">Orders currently waiting on a decision.</param>

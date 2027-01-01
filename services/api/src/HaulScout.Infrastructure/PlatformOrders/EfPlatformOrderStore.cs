@@ -448,5 +448,7 @@ public sealed class EfPlatformOrderStore(
 
     public void AddRefund(Refund refund) => db.Refunds.Add(refund);
 
+    public void AddExpense(Expense expense) => db.Expenses.Add(expense);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

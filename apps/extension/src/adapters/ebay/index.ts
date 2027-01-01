@@ -6,7 +6,7 @@ import { readLedgerPage, type LedgerOrder } from "./ledger";
 import { readGallery } from "./gallery";
 import { readListingsPage } from "./listings";
 import { descriptionUrl, readDescription, readSpecifics, type ListingSpecifics } from "./specifics";
-import { fulfillment, readOrdersPage, toIngestOrder, type EbayOrderRow } from "./orders";
+import { fulfillment, isCancelledOrder, readOrdersPage, toIngestOrder, type EbayOrderRow } from "./orders";
 import { assertReadable, siteChanged, unreadable } from "./pages";
 import { isoDay, saleTime } from "./text";
 
@@ -175,6 +175,7 @@ export const ebayAdapter: MarketplaceAdapter = {
     }
 
     const orders: IngestOrder[] = [];
+    const cancelledOrderIds: string[] = [];
     const issues: RunIssue[] = [...gaps];
     let newest = Number.NEGATIVE_INFINITY;
     // The loop's place must not move past an order that was refused, or it would never be read again.
@@ -182,6 +183,15 @@ export const ebayAdapter: MarketplaceAdapter = {
     let refused = false;
     let timeless = false;
     for (const row of wanted) {
+      if (isCancelledOrder(row)) {
+        cancelledOrderIds.push(row.orderId);
+        const at = saleTime(row.created, now);
+        if (at) {
+          newest = Math.max(newest, at.getTime());
+        }
+        continue;
+      }
+
       const { order, issues: rowIssues } = toIngestOrder(row, ledger.get(row.orderId), now);
       issues.push(...rowIssues);
       if (rowIssues.some((issue) => issue.rejected)) {
@@ -202,6 +212,7 @@ export const ebayAdapter: MarketplaceAdapter = {
       const refunds = ledger.get(row.orderId)?.refunds ?? [];
       if (refunds.length > 0) {
         issues.push({
+          code: "REFUND_IMPORT_REQUIRED",
           message: "eBay's ledger shows a refund on this order. Refunds are applied from the order report import for now.",
           externalReference: row.orderId,
           rejected: false,
@@ -211,8 +222,7 @@ export const ebayAdapter: MarketplaceAdapter = {
 
     return {
       orders,
-      // Not read from eBay's scan yet; its refunds reach the books through the order report import.
-      cancelledOrderIds: [],
+      cancelledOrderIds,
       issues,
       cursor: timeless ? window.cursor : refused ? held(window.cursor, newest, oldestRefused) : Number.isFinite(newest) ? new Date(newest).toISOString() : window.cursor,
       coversFrom: from.toISOString(),

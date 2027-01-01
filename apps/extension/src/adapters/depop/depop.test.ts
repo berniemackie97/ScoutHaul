@@ -492,5 +492,46 @@ describe("the Depop sign-in, read from a page the operator has open", () => {
   it("cannot say someone is signed out from a page without the header, so the check loads one instead", () => {
     expect(depopAdapter.sessionFrom!(page(homePage(null)))).toBeNull();
   });
+
+  it("maps 'On its way!' to Shipped and matches Depop prepaid shipping cost from payout math", () => {
+    const { order } = toIngestOrder(
+      {
+        id: "484298138734",
+        buyer: "buyer1",
+        items: 1,
+        soldOn: "12/01/2026",
+        method: "USPS",
+        carrier: "USPS",
+        status: "On its way!",
+        total: 21.5,
+        shipTo: { line1: null, city: null, region: null, postalCode: null, country: null },
+      },
+      {
+        buyerName: "Buyer One",
+        status: "On its way!",
+        deliveredOn: null,
+        carrier: "USPS",
+        tracking: "9400111899",
+        itemsPrice: 23,
+        fees: { "Payment Fee": 1.5 },
+        total: 21.5,
+        paidOut: true,
+        buyerShipping: 6.6,
+        buyerTax: 2.36,
+        products: [{ slug: "item-1", title: "Vintage Jacket", price: 23 }],
+      },
+    );
+
+    expect(order).toMatchObject({
+      fulfillmentStage: "Shipped",
+      itemsSubtotal: 23,
+      shippingCharged: 6.6,
+      taxCollected: 2.36,
+      taxRemittedByPlatform: true,
+      feeTotal: 1.5,
+      shippingCost: 6.6,
+      payoutAmount: 21.5,
+    });
+  });
 });
 

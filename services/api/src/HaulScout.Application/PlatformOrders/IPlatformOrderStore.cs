@@ -84,5 +84,7 @@ public interface IPlatformOrderStore
 
     void AddSaleCorrection(SaleCorrection correction);
 
+    void AddExpense(Expense expense);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
