@@ -128,11 +128,10 @@ Firefox restarts; loading it again after a rebuild is the same two clicks, and t
 the add-on survive restarts; Firefox Developer Edition and ESR can also be told to accept unsigned
 builds (`about:config` → `xpinstall.signatures.required` → false).
 
-**Keep it installed:** a release build must be signed by Mozilla.
-1. Package it with `pnpm --filter @overhaul/extension zip`.
-2. Sign it as an **unlisted** add-on with `web-ext sign --channel unlisted` or on addons.mozilla.org.
-   Signing needs the owner's AMO API credentials.
-3. Install the signed `.xpi`.
+**Keep it installed (with automatic updates):** a release build is signed by Mozilla as an **unlisted** (self-distributed) add-on and updates itself from `https://berniemackie97.github.io/ScoutHaul/updates.json`:
+1. Put your AMO credentials (`AMO_JWT_ISSUER` and `AMO_JWT_SECRET` from `https://addons.mozilla.org/en-US/developers/addon/api/key/`) into git-ignored `apps/extension/.env.amo`.
+2. Run `pnpm --filter @overhaul/extension publish:firefox` (add `--bump patch` for future releases). This builds with `update_url`, signs via `web-ext sign --channel=unlisted`, uploads the signed `.xpi` to a GitHub Release, and updates `updates.json` on GitHub Pages.
+3. Install the signed `.xpi` once in Firefox (`about:addons` → Install Add-on From File, or via `https://berniemackie97.github.io/ScoutHaul/`). Future releases auto-update automatically.
 
 ## Adding a marketplace
 

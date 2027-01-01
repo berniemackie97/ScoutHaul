@@ -108,6 +108,30 @@ public sealed class SyncHubService(
         return AppResult<SyncOverviewDto>.Ok(await OverviewAsync(cancellationToken));
     }
 
+    /// <summary>Sets per-action listing execution mode (Assisted vs opt-in Auto) for one account.</summary>
+    public async Task<AppResult<SyncOverviewDto>> UpdateExecutionAsync(
+        Guid accountId,
+        UpdateListingExecutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ChannelAccount? account = await store.FindAccountAsync(currentUser.OrganizationId, accountId, cancellationToken);
+        if (account is null)
+        {
+            return AppResult<SyncOverviewDto>.NotFound("That account was not found.");
+        }
+
+        if (HaulScout.Application.Channels.ListingPlatforms.Find(account.Channel) is null)
+        {
+            return AppResult<SyncOverviewDto>.Validation($"{account.Channel} does not support browser listing execution yet.", AppErrorCode.SyncUnavailable);
+        }
+
+        account.PostExecutionMode = request.Post;
+        account.UpdateExecutionMode = request.Update;
+        account.DelistExecutionMode = request.Delist;
+        await store.SaveChangesAsync(cancellationToken);
+        return AppResult<SyncOverviewDto>.Ok(await OverviewAsync(cancellationToken));
+    }
+
     /// <summary>
     /// Switches on, or off, keeping an item's photos in step with this account's listings. Switching it on
     /// hands the account's listings' photos to the items they are linked to, replacing what those items show;
@@ -476,7 +500,10 @@ public sealed class SyncHubService(
                 session.Marketplace.Username,
                 session.Marketplace.MarketplaceUserId,
                 session.Marketplace.PausedUntil > now ? session.Marketplace.PausedUntil : null,
-                session.Marketplace.PausedUntil > now ? session.Marketplace.PauseReason : null)).ToList());
+                session.Marketplace.PausedUntil > now ? session.Marketplace.PauseReason : null)).ToList(),
+            account.PostExecutionMode,
+            account.UpdateExecutionMode,
+            account.DelistExecutionMode);
     }
 
     /// <summary>One sentence on whether the account can sync right now, and if not, what would fix it.</summary>

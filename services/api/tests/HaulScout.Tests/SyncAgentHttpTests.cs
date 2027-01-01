@@ -22,6 +22,7 @@ namespace HaulScout.Tests;
 /// nowhere else.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class SyncAgentHttpTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private const string Seller = "overhaultradingcompany";

@@ -16,6 +16,7 @@ import { StatusConflictNotice } from "./status-conflict-notice";
 import { ItemFacts } from "./item-facts";
 import { profileFor } from "@/features/inventory/item-profiles";
 import { ListingDifferences } from "./listing-differences";
+import { RecommendationCard } from "../evaluation/recommendation-card";
 import type { ItemTab } from "./item-tabs";
 
 export async function ItemFactsSection({ item }: { item: InventoryItem }) {
@@ -112,18 +113,39 @@ export async function ItemTabSection({
   }
 
   const storeUrl = storeUrlFrom(await getSession());
-  const [{ data: channelAccounts }, { data: channelListings }, { data: storeListing }, { data: listingDifferences }, { data: channelCoverage }] = await Promise.all([
+  const [
+    { data: channelAccounts },
+    { data: channelListings },
+    { data: storeListing },
+    { data: listingDifferences },
+    { data: channelCoverage },
+    { data: itemRecommendations },
+  ] = await Promise.all([
     api.GET("/api/channel-accounts", {}),
     api.GET("/api/inventory/{itemId}/channel-listings", { params: { path: { itemId: item.id! } } }),
     api.GET("/api/store/listings/by-item/{inventoryItemId}", { params: { path: { inventoryItemId: item.id! } } }),
     api.GET("/api/inventory/{id}/listing-differences", { params: { path: { id: item.id! } } }),
     api.GET("/api/channel-coverage/items/{itemId}", { params: { path: { itemId: item.id! } } }),
+    api.GET("/api/inventory/evaluation/items/{itemId}", { params: { path: { itemId: item.id! } } }),
   ]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="space-y-6 lg:col-span-2">
         <ListingDifferences itemId={item.id!} initial={listingDifferences ?? []} />
+        {(itemRecommendations?.length ?? 0) > 0 && (
+          <section className="space-y-3" aria-label="Vetted listing recommendations">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Vetted recommendations ({itemRecommendations!.length})</h2>
+              <Link href="/inventory/evaluation" className="text-brand-600 text-xs font-medium hover:underline">
+                Open Evaluate &amp; Reprice →
+              </Link>
+            </div>
+            {itemRecommendations!.map((rec) => (
+              <RecommendationCard key={rec.id} rec={rec} compact />
+            ))}
+          </section>
+        )}
       </div>
       <ChannelPresencePanel
         itemId={item.id!}

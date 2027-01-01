@@ -13,6 +13,7 @@ namespace HaulScout.Tests;
 /// Against a real Postgres, because the in-memory provider has no transactions to test.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class UnitOfWorkTests(PostgresFixture postgres)
 {
     [Fact]

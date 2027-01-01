@@ -53,12 +53,22 @@ public sealed record CoverageTarget(Guid InventoryItemId, Guid ChannelAccountId)
 public sealed record DecideCoverageRequest(CoverageDecision Decision, IReadOnlyList<CoverageTarget> Targets, string? Url = null, decimal? Price = null);
 
 /// <param name="AllowPossibleDuplicate">Post even though an unmatched listing there looks like this item.</param>
+/// <param name="Title">Optional title override for Post or Update. On Update, setting this marks title as changed.</param>
+/// <param name="Description">Optional description override for Post or Update. On Update, setting this marks description as changed.</param>
+/// <param name="ExecutionMode">Optional override of the account's default Assisted/Auto mode for this task.</param>
+/// <param name="Rationale">Optional explanation for why this change was approved or proposed.</param>
+/// <param name="Source">Optional origin label (Operator, Evaluation, or external agent name).</param>
 public sealed record ApproveListingTaskInput(
     Guid InventoryItemId,
     Guid ChannelAccountId,
     ListingTaskAction Action,
     decimal? Price = null,
-    bool AllowPossibleDuplicate = false);
+    bool AllowPossibleDuplicate = false,
+    string? Title = null,
+    string? Description = null,
+    ListingExecutionMode? ExecutionMode = null,
+    string? Rationale = null,
+    string? Source = null);
 
 public sealed record ApproveListingTasksRequest(IReadOnlyList<ApproveListingTaskInput> Tasks);
 
@@ -74,7 +84,12 @@ public sealed record ListingTaskDto(
     decimal? Price,
     DateTimeOffset ApprovedAt,
     DateTimeOffset? OpenedAt,
-    string? Message);
+    string? Message,
+    string? Title = null,
+    string? Description = null,
+    ListingExecutionMode ExecutionMode = ListingExecutionMode.Assisted,
+    string? Rationale = null,
+    string? Source = null);
 
 public sealed record CoverageRefusalDto(Guid InventoryItemId, Guid ChannelAccountId, string Reason, bool PossibleDuplicate = false);
 
@@ -87,7 +102,7 @@ public sealed record DecideCoverageResultDto(int Changed, IReadOnlyList<Coverage
 /// <param name="SignedInAs">Who the browser is signed in as there, when it can tell.</param>
 public sealed record OpenListingTaskRequest(string? SignedInAs = null);
 
-/// <summary>What a person would otherwise type into the marketplace's form.</summary>
+/// <summary>What a person (or opted-in auto-submit) fills into the marketplace's form.</summary>
 public sealed record ListingDraftDto(
     string Title,
     string? Description,
@@ -97,9 +112,16 @@ public sealed record ListingDraftDto(
     string? Condition,
     string? Size,
     IReadOnlyList<string> Colors,
-    IReadOnlyList<Guid> PhotoIds);
+    IReadOnlyList<Guid> PhotoIds,
+    string? Sku = null,
+    IReadOnlyList<string>? ChangedFields = null);
 
-public sealed record AgentListingTaskDto(ListingTaskDto Task, string? ExternalListingId, string? ListingUrl, ListingDraftDto Draft);
+public sealed record AgentListingTaskDto(
+    ListingTaskDto Task,
+    string? ExternalListingId,
+    string? ListingUrl,
+    ListingDraftDto Draft,
+    ListingExecutionMode ExecutionMode = ListingExecutionMode.Assisted);
 
 /// <param name="ListingUrl">The listing the person was on when they confirmed, when there was one.</param>
 public sealed record CompleteListingTaskRequest(string? ListingUrl = null);

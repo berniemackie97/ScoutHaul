@@ -14,6 +14,7 @@ namespace HaulScout.Tests;
 /// Sale.Order — configuration nothing verified until now.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public class RelationalIntegrityTests(PostgresFixture postgres)
 {
     private static async Task<(Order Order, Sale Sale)> SeedOrderWithSale(HaulScoutDbContext db, Guid org)

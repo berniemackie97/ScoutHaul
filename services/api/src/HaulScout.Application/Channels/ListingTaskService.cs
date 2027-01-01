@@ -69,6 +69,14 @@ public sealed class ListingTaskService(IChannelCoverageStore store, ICurrentUser
                 continue;
             }
 
+            string? title = Text.Fit(input.Title, 300);
+            string? description = Text.Fit(input.Description, 4000);
+            decimal? price = input.Action switch
+            {
+                ListingTaskAction.Delist => null,
+                ListingTaskAction.Update => input.Price ?? (title is null && description is null ? StorePublishing.ShelfPrice(item) : null),
+                _ => input.Price ?? StorePublishing.ShelfPrice(item),
+            };
             ListingTask task = new()
             {
                 OrganizationId = organizationId,
@@ -77,7 +85,12 @@ public sealed class ListingTaskService(IChannelCoverageStore store, ICurrentUser
                 ChannelAccountId = account.Id,
                 ChannelAccount = account,
                 Action = input.Action,
-                Price = input.Action == ListingTaskAction.Delist ? null : input.Price ?? StorePublishing.ShelfPrice(item),
+                ExecutionMode = input.ExecutionMode ?? account.ExecutionModeFor(input.Action),
+                Price = price,
+                Title = input.Action == ListingTaskAction.Delist ? null : title,
+                Description = input.Action == ListingTaskAction.Delist ? null : description,
+                Rationale = Text.Fit(input.Rationale, 500),
+                Source = Text.Fit(input.Source, 60) ?? "Operator",
                 ApprovedByUserId = currentUser.UserId,
                 ApprovedAt = now,
             };
@@ -156,7 +169,12 @@ public sealed class ListingTaskService(IChannelCoverageStore store, ICurrentUser
         task.Price,
         task.ApprovedAt,
         task.OpenedAt,
-        task.Message);
+        task.Message,
+        task.Title,
+        task.Description,
+        task.ExecutionMode,
+        task.Rationale,
+        task.Source);
 
     private static string? Refusal(ApproveListingTaskInput input, InventoryItem item, ChannelAccount account) =>
         input.Price is <= 0 or > MaxPrice ? "The price must be more than zero." : Refusal(input.Action, item, account);

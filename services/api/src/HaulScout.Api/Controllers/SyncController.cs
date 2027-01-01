@@ -23,6 +23,10 @@ public sealed class SyncController(SyncHubService hub) : HaulScoutControllerBase
     public async Task<ActionResult<SyncOverviewDto>> UpdateSchedule(Guid accountId, UpdateSyncScheduleRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await hub.UpdateScheduleAsync(accountId, request, cancellationToken));
 
+    [HttpPut("accounts/{accountId:guid}/execution")]
+    public async Task<ActionResult<SyncOverviewDto>> UpdateExecution(Guid accountId, UpdateListingExecutionRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await hub.UpdateExecutionAsync(accountId, request, cancellationToken));
+
     [HttpPut("photos")]
     public async Task<ActionResult<SyncOverviewDto>> SetPhotoSync(UpdatePhotoSyncRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await hub.SetPhotoSyncAsync(request, cancellationToken));

@@ -36,6 +36,10 @@ export interface GovernorState {
   checks?: number[];
   /** Sign-in checks in a row that ended in trouble rather than an answer. Each waits longer for the next. */
   checkMisses?: number;
+  /** Autonomous write/submit timestamps in the last hour, to prevent robotic bursts. */
+  writes?: number[];
+  /** Last autonomous listing write timestamp (ms). */
+  lastWriteAt?: number | null;
 }
 
 export type Outcome = "ok" | "rate-limited" | "challenge" | "site-changed" | "failed";
@@ -47,6 +51,12 @@ const hour = 60 * minute;
 
 /** The most sign-in checks that may reach a marketplace in an hour, however they were asked for. */
 export const maxChecksPerHour = 4;
+
+/** Maximum autonomous listing submissions (Post/Update/Delist) per platform per hour. */
+export const maxAutoWritesPerHour = 12;
+
+/** Minimum spacing between autonomous listing submissions on the same platform (ms), before jitter. */
+export const minAutoWriteGapMs = 45_000;
 
 /** How long a security-check pause lasts, by how many came in a row. A block pressed on only hardens. */
 const challengePauses = [hour, 4 * hour, 12 * hour, 24 * hour];
@@ -199,6 +209,42 @@ export function recordCheck(state: GovernorState, now: number, answered: boolean
     ...state,
     checks: [...(state.checks ?? []).filter((at) => at > now - hour), now],
     checkMisses: answered ? 0 : (state.checkMisses ?? 0) + 1,
+  };
+}
+
+/**
+ * Whether an autonomous listing write (Post/Update/Delist) may run on this platform right now.
+ * Enforces pauses, quiet spells, an hourly ceiling, and randomized human spacing between writes.
+ */
+export function writeSlot(state: GovernorState, now: number, random: () => number = Math.random): Slot {
+  if (state.pausedUntil !== null && state.pausedUntil > now) {
+    return { allowed: false, until: state.pausedUntil, reason: state.pauseReason ?? "Paused." };
+  }
+
+  if (state.quietUntil && state.quietUntil > now) {
+    return { allowed: false, until: state.quietUntil, reason: state.quietReason ?? "Holding off for a moment." };
+  }
+
+  const recentWrites = (state.writes ?? []).filter((at) => at > now - hour);
+  if (recentWrites.length >= maxAutoWritesPerHour) {
+    return {
+      allowed: false,
+      until: recentWrites[0]! + hour,
+      reason: `Reached the hourly safety limit (${maxAutoWritesPerHour} automated changes/hr) for this marketplace.`,
+    };
+  }
+
+  const jitteredGap = minAutoWriteGapMs + Math.round(random() * minAutoWriteGapMs);
+  const waitMs = state.lastWriteAt ? Math.max(0, state.lastWriteAt + jitteredGap - now) : 0;
+  return { allowed: true, waitMs };
+}
+
+/** Records that an autonomous listing change was attempted on this platform. */
+export function recordWrite(state: GovernorState, now: number): GovernorState {
+  return {
+    ...state,
+    lastWriteAt: now,
+    writes: [...(state.writes ?? []).filter((at) => at > now - hour), now],
   };
 }
 

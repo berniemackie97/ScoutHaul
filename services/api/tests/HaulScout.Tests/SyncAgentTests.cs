@@ -142,7 +142,7 @@ public sealed class SyncAgentTests
         db.Users.Add(new AppUser { Id = user, Email = "op@x.com", DisplayName = "Operator" });
         db.OrganizationMembers.Add(new OrganizationMember { OrganizationId = org, UserId = user, Role = OrganizationRole.Owner });
         ChannelAccount ebay = new() { OrganizationId = org, Channel = "eBay", DisplayName = "Overhaul eBay" };
-        ChannelAccount unsupported = new() { OrganizationId = org, Channel = "Facebook Marketplace", DisplayName = "Overhaul Facebook" };
+        ChannelAccount unsupported = new() { OrganizationId = org, Channel = "Etsy", DisplayName = "Overhaul Etsy" };
         db.ChannelAccounts.AddRange(ebay, unsupported);
         db.SaveChanges();
 
@@ -410,7 +410,7 @@ public sealed class SyncAgentTests
         Assert.Equal([SyncLoopKind.Sales, SyncLoopKind.Listings], first.Requests.Select(request => request.Loop).ToArray());
         SkippedScanDto skipped = Assert.Single(first.Skipped);
         Assert.Equal(harness.Unsupported.Id, skipped.ChannelAccountId);
-        Assert.Contains("Facebook Marketplace", skipped.Reason);
+        Assert.Contains("Etsy", skipped.Reason);
 
         RequestScanResultDto second = (await harness.Hub.RequestScanAsync(new RequestScanRequest(SyncScanScope.Sales, harness.Ebay.Id), CancellationToken.None)).Value!;
         Assert.Equal(first.Requests[0].Id, Assert.Single(second.Requests).Id);

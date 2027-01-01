@@ -19,6 +19,7 @@ namespace HaulScout.Tests;
 /// nothing happens until a person says what should happen — but the question has to survive until they answer it.
 /// </summary>
 [Collection(PostgresCollection.Name)]
+[Trait("Category", "Integration")]
 public sealed class CancelledAfterSaleTests(PostgresFixture postgres)
 {
     private sealed class StubCurrentUser(Guid organizationId, Guid userId) : ICurrentUserContext

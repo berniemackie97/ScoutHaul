@@ -101,7 +101,24 @@ public static class SyncPlatforms
         MaxRequestsPerMinute: 8,
         MaxRequestsPerDay: 400);
 
-    public static readonly IReadOnlyList<SyncPlatform> All = [Ebay, Vinted, Poshmark, Depop];
+    /// <summary>
+    /// Facebook Marketplace. Your listings page embeds Relay JSON with every active and sold listing,
+    /// so a listings snapshot is a single page read with zero GraphQL scraping. Conservative limits keep
+    /// Meta's anti-automation checks quiet.
+    /// </summary>
+    public static readonly SyncPlatform FacebookMarketplace = new(
+        "Facebook Marketplace",
+        [SyncLoopKind.Listings],
+        HistoryDays: 3650,
+        SuggestedSalesMinutes: 60,
+        MinSalesMinutes: 30,
+        SuggestedListingsMinutes: 240,
+        MinListingsMinutes: 120,
+        MinSecondsBetweenRequests: 6,
+        MaxRequestsPerMinute: 6,
+        MaxRequestsPerDay: 250);
+
+    public static readonly IReadOnlyList<SyncPlatform> All = [Ebay, Vinted, Poshmark, Depop, FacebookMarketplace];
 
     public static SyncPlatform? Find(string? platform) =>
         All.FirstOrDefault(candidate => string.Equals(candidate.Platform, platform?.Trim(), StringComparison.OrdinalIgnoreCase));

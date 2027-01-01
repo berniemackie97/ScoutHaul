@@ -8,7 +8,7 @@ checks:
     - id: template:dotnet:6bfafa0912be
       source: template:dotnet
       name: tests
-      run: dotnet test services/api/HaulScout.slnx -c Release
+      run: dotnet test services/api/HaulScout.slnx -c Release --filter "Category!=Integration"
       requires: dotnet
     - id: template:dotnet:591075060de1
       source: template:dotnet

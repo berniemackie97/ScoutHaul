@@ -3485,6 +3485,562 @@
         }
       }
     },
+    "/api/inventory/evaluation": {
+      "get": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "minAgeDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "includeAll",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "maxItems",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/items/{itemId}": {
+      "get": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryRecommendationDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryRecommendationDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryRecommendationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/prompt": {
+      "get": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "focus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "full-audit"
+            }
+          },
+          {
+            "name": "minAgeDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/tasks": {
+      "get": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationTaskOutcomeDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationTaskOutcomeDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationTaskOutcomeDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/refresh": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/recommendations/batch-triage": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchTriageRecommendationsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchTriageRecommendationsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchTriageRecommendationsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchTriageRecommendationsResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchTriageRecommendationsResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchTriageRecommendationsResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/policy": {
+      "put": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEvaluationPolicyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEvaluationPolicyRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEvaluationPolicyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationPolicyDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationPolicyDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationPolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/proposals": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/recommendations/{id}/approve": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRecommendationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRecommendationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRecommendationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingTaskDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingTaskDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingTaskDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/recommendations/approve-bulk": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApproveRecommendationsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApproveRecommendationsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApproveRecommendationsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkApproveRecommendationsResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkApproveRecommendationsResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkApproveRecommendationsResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/recommendations/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissRecommendationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissRecommendationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissRecommendationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/inventory/evaluation/recommendations/{id}/snooze": {
+      "post": {
+        "tags": [
+          "InventoryEvaluation"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeRecommendationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeRecommendationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnoozeRecommendationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/listing/generate": {
       "post": {
         "tags": [
@@ -3862,6 +4418,188 @@
                   "items": {
                     "$ref": "#/components/schemas/ListingTaskDto"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync/agent/evaluation": {
+      "get": {
+        "tags": [
+          "ListingTaskAgent"
+        ],
+        "parameters": [
+          {
+            "name": "minAgeDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "includeAll",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "maxItems",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryEvaluationResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync/agent/evaluation/prompt": {
+      "get": {
+        "tags": [
+          "ListingTaskAgent"
+        ],
+        "parameters": [
+          {
+            "name": "focus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "full-audit"
+            }
+          },
+          {
+            "name": "minAgeDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowPromptDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync/agent/evaluation/proposals": {
+      "post": {
+        "tags": [
+          "ListingTaskAgent"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyEvaluationProposalsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyEvaluationProposalsResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sync/agent/evaluation/refresh": {
+      "post": {
+        "tags": [
+          "ListingTaskAgent"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshEvaluationResultDto"
                 }
               }
             }
@@ -11851,6 +12589,65 @@
         }
       }
     },
+    "/api/sync/accounts/{accountId}/execution": {
+      "put": {
+        "tags": [
+          "Sync"
+        ],
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingExecutionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingExecutionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateListingExecutionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOverviewDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOverviewDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sync/photos": {
       "put": {
         "tags": [
@@ -13518,6 +14315,15 @@
               "$ref": "#/components/schemas/AgentLoopDto"
             },
             "nullable": true
+          },
+          "postExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "updateExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "delistExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
           }
         },
         "additionalProperties": false
@@ -13614,6 +14420,9 @@
           },
           "draft": {
             "$ref": "#/components/schemas/ListingDraftDto"
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
           }
         },
         "additionalProperties": false
@@ -13719,6 +14528,58 @@
           "historyDays": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentProposalInput": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "$ref": "#/components/schemas/ListingTaskAction"
+          },
+          "channelAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "allowPossibleDuplicate": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13903,6 +14764,66 @@
         },
         "additionalProperties": false
       },
+      "ApplyEvaluationProposalsRequest": {
+        "type": "object",
+        "properties": {
+          "proposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentProposalInput"
+            },
+            "nullable": true
+          },
+          "sourceAgent": {
+            "type": "string",
+            "nullable": true
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "stageForReview": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApplyEvaluationProposalsResultDto": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "approved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingTaskDto"
+            },
+            "nullable": true
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoverageRefusalDto"
+            },
+            "nullable": true
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationProposalPreviewDto"
+            },
+            "nullable": true
+          },
+          "staged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryRecommendationDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ApplyListingDifferenceRequest": {
         "type": "object",
         "properties": {
@@ -14079,6 +15000,25 @@
           },
           "allowPossibleDuplicate": {
             "type": "boolean"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14112,6 +15052,31 @@
               "$ref": "#/components/schemas/CoverageRefusalDto"
             },
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApproveRecommendationRequest": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "allowPossibleDuplicate": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -14194,6 +15159,48 @@
         },
         "additionalProperties": false
       },
+      "BatchTriageAction": {
+        "enum": [
+          "Snooze",
+          "Dismiss"
+        ],
+        "type": "string"
+      },
+      "BatchTriageRecommendationsRequest": {
+        "type": "object",
+        "properties": {
+          "recommendationIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "nullable": true
+          },
+          "action": {
+            "$ref": "#/components/schemas/BatchTriageAction"
+          },
+          "snoozeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BatchTriageRecommendationsResultDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "BindSyncAccountRequest": {
         "type": "object",
         "properties": {
@@ -14269,6 +15276,46 @@
           "remainingAmount": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BulkApproveRecommendationsRequest": {
+        "type": "object",
+        "properties": {
+          "recommendationIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "nullable": true
+          },
+          "vettedOnly": {
+            "type": "boolean"
+          },
+          "executionModeOverride": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BulkApproveRecommendationsResultDto": {
+        "type": "object",
+        "properties": {
+          "approved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListingTaskDto"
+            },
+            "nullable": true
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoverageRefusalDto"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -15788,6 +16835,16 @@
         ],
         "type": "string"
       },
+      "DismissRecommendationRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "Dr15Destination": {
         "enum": [
           "FloridaCounty",
@@ -16031,6 +17088,370 @@
           },
           "isWide": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationAccountSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "canAssist": {
+            "type": "boolean"
+          },
+          "postExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "updateExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "delistExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "estimatedFeePercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "titleMaxLength": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationListingDto": {
+        "type": "object",
+        "properties": {
+          "channelAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChannelListingStatus"
+          },
+          "listedPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "daysListed": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "externalListingId": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "estimatedNetProceeds": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "lastPriceChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastCopyChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "dailyImpressions": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "clickThroughRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "salesConversionRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "qualityAction": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationProposalPreviewDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "channelAccountId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "$ref": "#/components/schemas/ListingTaskAction"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "possibleDuplicate": {
+            "type": "boolean"
+          },
+          "vettingPassed": {
+            "type": "boolean"
+          },
+          "confidenceScore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimatedProfit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedMarginPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "guardrailWarnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "channelAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "$ref": "#/components/schemas/ListingTaskAction"
+          },
+          "currentPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "suggestedPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "suggestedTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "suggestedDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "priority": {
+            "type": "string",
+            "nullable": true
+          },
+          "ruleCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "$ref": "#/components/schemas/RecommendationCategory"
+          },
+          "confidenceScore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vettingPassed": {
+            "type": "boolean"
+          },
+          "estimatedNetProceeds": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedProfit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedMarginPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "guardrailWarnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "EvaluationTaskOutcomeDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "$ref": "#/components/schemas/ListingTaskAction"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ListingTaskStatus"
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "updatedTitle": {
+            "type": "boolean"
+          },
+          "updatedDescription": {
+            "type": "boolean"
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "soldSinceTask": {
+            "type": "boolean"
+          },
+          "soldAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -16974,6 +18395,15 @@
         },
         "additionalProperties": false
       },
+      "InventoryAgeBucket": {
+        "enum": [
+          "Fresh",
+          "Aging",
+          "Stale",
+          "Aged"
+        ],
+        "type": "string"
+      },
       "InventoryAttention": {
         "enum": [
           "Unlisted",
@@ -17064,6 +18494,294 @@
           "Incomplete"
         ],
         "type": "string"
+      },
+      "InventoryEvaluationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "condition": {
+            "type": "string",
+            "nullable": true
+          },
+          "size": {
+            "type": "string",
+            "nullable": true
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventoryStatus"
+          },
+          "shelfPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "purchasePrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedSalePrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "daysListed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ageBucket": {
+            "$ref": "#/components/schemas/InventoryAgeBucket"
+          },
+          "activeListings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationListingDto"
+            },
+            "nullable": true
+          },
+          "missingAccountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "nullable": true
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationSuggestionDto"
+            },
+            "nullable": true
+          },
+          "pendingTaskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "soldCompMedian": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "soldCompCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "qualitySignals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "InventoryEvaluationPolicyDto": {
+        "type": "object",
+        "properties": {
+          "agingDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "staleDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agedDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agingMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "staleMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "agedMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "repriceCooldownDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minProfitMarginPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "minNetProfitDollars": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxSingleDropPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "autoApproveSafeMarkdowns": {
+            "type": "boolean"
+          },
+          "autoApproveDelistsOnSold": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "InventoryEvaluationResponseDto": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/InventoryEvaluationSummaryDto"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAccountSummaryDto"
+            },
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryEvaluationItemDto"
+            },
+            "nullable": true
+          },
+          "agentBriefPrompt": {
+            "type": "string",
+            "nullable": true
+          },
+          "policy": {
+            "$ref": "#/components/schemas/InventoryEvaluationPolicyDto"
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryRecommendationDto"
+            },
+            "nullable": true
+          },
+          "recentTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationTaskOutcomeDto"
+            },
+            "nullable": true
+          },
+          "workflowPrompts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowPromptDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "InventoryEvaluationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "totalEvaluated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "freshCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "staleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCoverageGaps": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedPriceDrops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedCrossPosts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedDelists": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capitalTiedUp": {
+            "type": "number",
+            "format": "double"
+          },
+          "pendingReviewCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vettedCleanCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warningCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completedTasksLast30d": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "soldAfterTaskLast30d": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "InventoryFunctionalStatus": {
         "enum": [
@@ -17548,6 +19266,169 @@
         },
         "additionalProperties": false
       },
+      "InventoryRecommendationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysListed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ageBucket": {
+            "$ref": "#/components/schemas/InventoryAgeBucket"
+          },
+          "purchasePrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "soldCompMedian": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "soldCompCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "channelAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountName": {
+            "type": "string",
+            "nullable": true
+          },
+          "channelTitleMaxLength": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "defaultExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "action": {
+            "$ref": "#/components/schemas/ListingTaskAction"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecommendationStatus"
+          },
+          "category": {
+            "$ref": "#/components/schemas/RecommendationCategory"
+          },
+          "priority": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidenceScore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vettingPassed": {
+            "type": "boolean"
+          },
+          "currentPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "suggestedPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "currentTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "suggestedTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "currentDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "suggestedDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "estimatedNetProceeds": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedProfit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "estimatedMarginPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "ruleCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "guardrailWarnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snoozedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "listingTaskId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "InventoryReferenceDataDto": {
         "type": "object",
         "properties": {
@@ -18001,6 +19882,17 @@
               "format": "uuid"
             },
             "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -18062,6 +19954,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "ListingExecutionMode": {
+        "enum": [
+          "Assisted",
+          "Auto"
+        ],
+        "type": "string"
       },
       "ListingMatchCandidateDto": {
         "type": "object",
@@ -18227,6 +20126,25 @@
             "nullable": true
           },
           "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "executionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "rationale": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
             "type": "string",
             "nullable": true
           }
@@ -20529,6 +22447,16 @@
         },
         "additionalProperties": false
       },
+      "RecommendationCategory": {
+        "enum": [
+          "Pricing",
+          "CopyRefresh",
+          "CrossPost",
+          "Delist",
+          "QualityFix"
+        ],
+        "type": "string"
+      },
       "RecommendationDecisionType": {
         "enum": [
           "Buy",
@@ -20536,6 +22464,16 @@
           "Pass",
           "ResearchRequired",
           "Unavailable"
+        ],
+        "type": "string"
+      },
+      "RecommendationStatus": {
+        "enum": [
+          "PendingReview",
+          "Approved",
+          "Dismissed",
+          "Snoozed",
+          "Superseded"
         ],
         "type": "string"
       },
@@ -20809,6 +22747,32 @@
           "code": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RefreshEvaluationResultDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "superseded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "autoApproved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPendingReview": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -23404,6 +25368,16 @@
         },
         "additionalProperties": false
       },
+      "SnoozeRecommendationRequest": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "SoldNotRecordedDto": {
         "type": "object",
         "properties": {
@@ -24767,6 +26741,15 @@
               "$ref": "#/components/schemas/SyncSessionSeenDto"
             },
             "nullable": true
+          },
+          "postExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "updateExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "delistExecutionMode": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
           }
         },
         "additionalProperties": false
@@ -25522,6 +27505,73 @@
           },
           "acceptsMarketing": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateEvaluationPolicyRequest": {
+        "type": "object",
+        "properties": {
+          "agingDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "staleDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agedDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agingMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "staleMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "agedMarkdownPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "repriceCooldownDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minProfitMarginPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "minNetProfitDollars": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxSingleDropPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "autoApproveSafeMarkdowns": {
+            "type": "boolean"
+          },
+          "autoApproveDelistsOnSold": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateListingExecutionRequest": {
+        "type": "object",
+        "properties": {
+          "post": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "update": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
+          },
+          "delist": {
+            "$ref": "#/components/schemas/ListingExecutionMode"
           }
         },
         "additionalProperties": false
@@ -26772,6 +28822,32 @@
           }
         },
         "additionalProperties": false
+      },
+      "WorkflowPromptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "prompt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -26811,6 +28887,9 @@
     },
     {
       "name": "Inventory"
+    },
+    {
+      "name": "InventoryEvaluation"
     },
     {
       "name": "Listing"

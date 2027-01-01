@@ -27,11 +27,6 @@ const deferred = {
   // 58 ships a query-string that takes the fixed one. It goes with the SDK 58 upgrade.
   'decode-uri-component': 'the Expo SDK 58 upgrade (expo-router 58)',
 
-  // GHSA-86w9-cpqp-85rv — `node-forge` accepts malformed RSA PKCS#1 v1.5 signatures. Used only by the
-  // Expo CLI and expo-updates' Node tooling for code-signing certificates, which this app does not
-  // configure; the shipped app verifies nothing with it. No release fixes it yet.
-  'node-forge': 'node-forge publishing a release above 1.4.0',
-
   // `tar` 7's advisories (GHSA-mhqm-9wj8-w7r4 and others) are about extracting a hostile archive. Only the
   // Expo CLI uses it, on a developer's machine, for Expo's own templates and app downloads; nothing ships.
   // Every fix is in 8.x, which refuses the streaming `extract()` the CLI calls ("extract needs input or

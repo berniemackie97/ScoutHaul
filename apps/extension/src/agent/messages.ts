@@ -11,6 +11,7 @@ export type PopupRequest =
   | { type: "scan"; channelAccountId: string; loop: LoopKind }
   | { type: "resume"; platform: string }
   | { type: "listing-start"; taskId: string }
+  | { type: "listing-auto-run" }
   | { type: "disconnect" };
 
 /**
@@ -70,6 +71,8 @@ export function parsePopupRequest(value: unknown): PopupRequest | null {
         ? { type: "scan", channelAccountId: value.channelAccountId, loop: value.loop } : null;
     case "listing-start":
       return parseListingStart(value);
+    case "listing-auto-run":
+      return { type: "listing-auto-run" };
     case "resume":
       return boundedText(value.platform, 50) ? { type: "resume", platform: value.platform } : null;
     default:

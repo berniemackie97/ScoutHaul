@@ -1,14 +1,15 @@
 import { browser } from "wxt/browser";
 import { logActivity } from "../agent/activity";
 import type { AgentApi } from "../agent/api";
-import { pauseOf } from "../agent/governor";
-import { assistsItem, governorItem, listingTasksItem, sessionsItem, updateAssists, type Assist } from "../agent/storage";
-import type { ListingAction } from "../agent/types";
-import { fillForm, type FillReport } from "./fill";
+import { initialGovernorState, pauseOf, recordOutcome, recordWrite, writeSlot } from "../agent/governor";
+import { assistsItem, governorItem, listingTasksItem, sessionsItem, updateAssists, updateGovernor, type Assist } from "../agent/storage";
+import type { ListingAction, ListingExecutionMode } from "../agent/types";
+import { fillForm, verifySubmit, type FillReport, type SubmitCheckResult } from "./fill";
 import { addressFor, formFor, ownsUrl, valuesFor, type ListingForm } from "./forms";
 import { drawPanel, removePanel, type PanelView } from "./panel";
 
 const fillWaitMs = 12_000;
+const postSubmitWaitMs = 2_500;
 
 const verbs: Record<ListingAction, { heading: (platform: string) => string; instruction: string; done: string }> = {
   Post: {
@@ -28,20 +29,75 @@ const verbs: Record<ListingAction, { heading: (platform: string) => string; inst
   },
 };
 
-/** Opens approved listing changes in a tab the person can see, fills the form, and records what they say happened. */
+/**
+ * Executes approved listing changes on marketplaces:
+ * - Assisted mode (default): opens a visible tab, prefills title/description/price/photos, draws the confirm panel,
+ *   and never presses the marketplace's submit button.
+ * - Opt-in Auto mode: checks governor write pacing/caps, prefills and submits with human-like pacing, and
+ *   automatically falls back to the Assisted panel if anything is missing or a security check appears.
+ */
 export class ListingAssistant {
   private readonly filling = new Set<number>();
+  private autoRunning = false;
 
   constructor(
     private readonly api: AgentApi,
     private readonly now: () => Date = () => new Date(),
+    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   async refresh(): Promise<void> {
     await listingTasksItem.setValue(await this.api.listingTasks());
   }
 
-  async start(taskId: string): Promise<string> {
+  /**
+   * Called calmly on heartbeat: runs at most ONE waiting Auto-mode task per platform per check-in,
+   * strictly respecting the governor's write spacing and hourly ceiling so marketplaces never see bot bursts.
+   */
+  async runAutoQueue(): Promise<void> {
+    if (this.autoRunning) {
+      return;
+    }
+
+    this.autoRunning = true;
+    try {
+      const tasks = await this.api.listingTasks().catch(() => []);
+      await listingTasksItem.setValue(tasks);
+      const pendingAuto = tasks.filter((task) => task.status === "Approved" && task.executionMode === "Auto" && task.id);
+      if (pendingAuto.length === 0) {
+        return;
+      }
+
+      const attemptedPlatforms = new Set<string>();
+      for (const task of pendingAuto) {
+        const form = formFor(task.channel);
+        if (!form || attemptedPlatforms.has(form.platform)) {
+          continue;
+        }
+
+        if (!(await browser.permissions.contains({ origins: form.origins }).catch(() => false))) {
+          continue;
+        }
+
+        const state = (await governorItem.getValue())[form.platform] ?? initialGovernorState();
+        const slot = writeSlot(state, this.now().getTime());
+        if (!slot.allowed || slot.waitMs > 0) {
+          continue;
+        }
+
+        attemptedPlatforms.add(form.platform);
+        try {
+          await this.start(task.id!, { background: true });
+        } catch {
+          // Recorded on server or logged; next heartbeat tries again if appropriate.
+        }
+      }
+    } finally {
+      this.autoRunning = false;
+    }
+  }
+
+  async start(taskId: string, options: { background?: boolean } = {}): Promise<string> {
     const open = Object.entries(await assistsItem.getValue()).find(([, assist]) => assist.task.id === taskId);
     if (open && (await browser.tabs.update(Number(open[0]), { active: true }).catch(() => null))) {
       return "Already open.";
@@ -61,15 +117,31 @@ export class ListingAssistant {
       throw new Error(`Open HaulScout Sync and allow access to ${form.platform} first.`);
     }
 
-    const paused = pauseOf((await governorItem.getValue())[form.platform], this.now().getTime());
+    const nowMs = this.now().getTime();
+    const governorState = (await governorItem.getValue())[form.platform] ?? initialGovernorState();
+    const paused = pauseOf(governorState, nowMs);
     if (paused) {
       throw new Error(`${form.platform} is paused: ${paused.reason}`);
     }
 
+    const requestedMode: ListingExecutionMode = task.executionMode === "Auto" ? "Auto" : "Assisted";
+    if (requestedMode === "Auto") {
+      const slot = writeSlot(governorState, nowMs);
+      if (!slot.allowed) {
+        throw new Error(slot.reason);
+      }
+      if (slot.waitMs > 0 && options.background) {
+        throw new Error(`Waiting ${Math.ceil(slot.waitMs / 1000)}s before the next automated change on ${form.platform}.`);
+      }
+    }
+
     const session = (await sessionsItem.getValue())[form.platform];
     const opened = await this.api.openListingTask(taskId, session?.signedIn ? session.username : null);
+    const executionMode: ListingExecutionMode = opened.executionMode === "Auto" ? "Auto" : requestedMode;
     const address = addressFor(form, task.action!, opened.externalListingId ?? null, opened.listingUrl ?? null);
-    const tab = address === null ? null : await browser.tabs.create({ url: address, active: true }).catch(() => null);
+    const tab = address === null
+      ? null
+      : await browser.tabs.create({ url: address, active: !(options.background && executionMode === "Auto") }).catch(() => null);
     if (tab?.id === undefined) {
       const message = address === null ? `HaulScout does not know this listing's address on ${form.platform}.` : "The browser did not open a tab.";
       await this.api.releaseListingTask(taskId, message);
@@ -77,10 +149,19 @@ export class ListingAssistant {
     }
 
     const tabId = tab.id;
-    await updateAssists((assists) => ({ ...assists, [tabId]: { task: opened.task!, draft: opened.draft!, report: null } }));
+    await updateAssists((assists) => ({
+      ...assists,
+      [tabId]: {
+        task: opened.task!,
+        draft: opened.draft!,
+        executionMode,
+        autoBackground: Boolean(options.background && executionMode === "Auto"),
+        report: null,
+      },
+    }));
     // The tab may have finished loading before it was remembered.
     await this.noticePage(tabId, (await browser.tabs.get(tabId).catch(() => null))?.url);
-    return `Opened on ${form.platform}.`;
+    return executionMode === "Auto" ? `Running automated ${task.action?.toLowerCase()} on ${form.platform}.` : `Opened on ${form.platform}.`;
   }
 
   async noticePage(tabId: number, address: string | undefined): Promise<void> {
@@ -94,9 +175,70 @@ export class ListingAssistant {
     this.filling.add(tabId);
     try {
       let current = assist;
-      if (current.report === null && current.task.action !== "Delist" && form.isForm(url)) {
-        current = { ...current, report: await this.fill(tabId, form, current) };
+      const shouldRunAction = current.report === null
+        && (current.task.action === "Delist" ? current.executionMode === "Auto" : form.isForm(url));
+
+      if (shouldRunAction) {
+        const auto = current.executionMode === "Auto";
+        if (auto) {
+          await updateGovernor(form.platform, (state) => recordWrite(state, this.now().getTime()));
+        }
+
+        const report = await this.fill(tabId, form, current, auto);
+        current = { ...current, report };
         await updateAssists((assists) => (assists[tabId] ? { ...assists, [tabId]: current } : assists));
+
+        if (report.challengeDetected) {
+          await updateGovernor(form.platform, (state) => recordOutcome(state, "challenge", this.now().getTime(), form.platform));
+          await logActivity("warning", `${form.platform} showed a security check during ${current.task.action}. Paused and switched to Assisted mode.`, this.now());
+          if (current.autoBackground) {
+            await browser.tabs.update(tabId, { active: true }).catch(() => undefined);
+          }
+          await this.draw(tabId, form, current, url, report.fallbackReason ?? "Security check detected — complete it manually.");
+          return;
+        }
+
+        if (auto && report.submitted) {
+          await this.sleep(postSubmitWaitMs);
+          const verified = await this.checkSubmitOutcome(tabId);
+          if (verified.challengeDetected) {
+            await updateGovernor(form.platform, (state) => recordOutcome(state, "challenge", this.now().getTime(), form.platform));
+            await logActivity("warning", `${form.platform} showed a security check after submitting. Switched to Assisted mode.`, this.now());
+            if (current.autoBackground) {
+              await browser.tabs.update(tabId, { active: true }).catch(() => undefined);
+            }
+            await this.draw(tabId, form, current, url, verified.errorText ?? "Security check detected — finish manually.");
+            return;
+          }
+
+          if (!verified.ok) {
+            if (current.autoBackground) {
+              await browser.tabs.update(tabId, { active: true }).catch(() => undefined);
+            }
+            await this.draw(tabId, form, current, url, `Marketplace validation error: ${verified.errorText ?? "Check required fields."}`);
+            return;
+          }
+
+          const afterUrl = (await browser.tabs.get(tabId).catch(() => null))?.url ?? address;
+          const after = ownsUrl(form, afterUrl);
+          const listingUrl = after && form.listingId(after) ? `${after.origin}${after.pathname}` : null;
+          await this.api.completeListingTask(current.task.id!, listingUrl);
+          await this.forget(tabId);
+          if (current.autoBackground) {
+            await browser.tabs.remove(tabId).catch(() => undefined);
+          }
+          await logActivity("success", `Auto-${verbs[current.task.action!].heading(form.platform)}: ${current.task.itemTitle}.`, this.now());
+          return;
+        }
+
+        if (auto && !report.submitted) {
+          // Graceful fallback to Assisted mode so the user can finish without losing progress.
+          if (current.autoBackground) {
+            await browser.tabs.update(tabId, { active: true }).catch(() => undefined);
+          }
+          await this.draw(tabId, form, current, url, report.fallbackReason ?? "Switched to Assisted mode to finish.");
+          return;
+        }
       }
 
       await this.draw(tabId, form, current, url, null);
@@ -154,21 +296,41 @@ export class ListingAssistant {
     await this.refresh().catch(() => undefined);
   }
 
-  private async fill(tabId: number, form: ListingForm, assist: Assist): Promise<FillReport> {
-    const values = valuesFor(form, assist.task.action!, assist.draft);
-    const fields = form.fields.flatMap((field) => {
-      const value = values[field.key];
-      return value ? [{ key: field.key, selector: field.selector, value }] : [];
-    });
-    const input = assist.task.action === "Post" ? form.fields.find((field) => field.key === "photos") : undefined;
-    const photos = input ? { selector: input.selector, files: await this.photos(assist.task.id!, assist.draft.photoIds ?? []) } : null;
+  private async fill(tabId: number, form: ListingForm, assist: Assist, autoSubmit: boolean): Promise<FillReport> {
+    const action = assist.task.action!;
+    const isDelist = action === "Delist";
+    const values = valuesFor(form, action, assist.draft);
+    const fields = isDelist
+      ? []
+      : form.fields.flatMap((field) => {
+          const value = values[field.key];
+          return value
+            ? [{ key: field.key, selector: field.selector, iframeSelector: field.iframeSelector, label: field.label, tag: field.tag, value }]
+            : [];
+        });
+    const photoField = action === "Post" ? form.fields.find((field) => field.key === "photos" && field.selector) : undefined;
+    const photos = photoField?.selector
+      ? { selector: photoField.selector, files: await this.photos(assist.task.id!, assist.draft.photoIds ?? []) }
+      : null;
+    const actionButton = isDelist ? (form.delistAction ?? null) : (form.submitAction ?? null);
+
     const [first] = await browser.scripting.executeScript({
       target: { tabId },
       world: "MAIN",
       func: fillForm,
-      args: [{ fields, photos, replace: assist.task.action === "Update", waitMs: fillWaitMs }],
+      args: [
+        {
+          fields,
+          photos,
+          replace: action === "Update",
+          waitMs: fillWaitMs,
+          autoSubmit,
+          actionButton,
+          isDelist,
+        },
+      ],
     });
-    return (first?.result as FillReport | undefined) ?? { filled: [], left: fields.map((field) => field.key) };
+    return (first?.result as FillReport | undefined) ?? { filled: [], left: fields.map((field) => field.key), submitted: false };
   }
 
   private async photos(taskId: string, ids: readonly string[]) {
@@ -183,6 +345,16 @@ export class ListingAssistant {
     return files;
   }
 
+  private async checkSubmitOutcome(tabId: number): Promise<SubmitCheckResult> {
+    try {
+      const [first] = await browser.scripting.executeScript({ target: { tabId }, func: verifySubmit });
+      return (first?.result as SubmitCheckResult | undefined) ?? { ok: true, challengeDetected: false, errorText: null };
+    } catch {
+      // Tab navigated away cleanly during script injection — treat as submitted.
+      return { ok: true, challengeDetected: false, errorText: null };
+    }
+  }
+
   private async draw(tabId: number, form: ListingForm, assist: Assist, url: URL, error: string | null): Promise<void> {
     await browser.scripting.executeScript({ target: { tabId }, func: drawPanel, args: [panelView(form, assist, url, error)] });
   }
@@ -193,11 +365,16 @@ export function panelView(form: ListingForm, assist: Assist, url: URL, error: st
   const { task, draft, report } = assist;
   const verb = verbs[task.action!];
   const left = report?.left ?? [];
+  const changed = new Set((draft.changedFields && draft.changedFields.length > 0 ? draft.changedFields : ["price"]).map((f) => f.toLowerCase()));
   const all: [string, string | null | undefined][] =
     task.action === "Delist"
       ? []
       : task.action === "Update"
-        ? [["Price", draft.price == null ? null : form.price(draft.price)]]
+        ? [
+            ...(changed.has("title") ? ([["Title", draft.title]] as [string, string | null | undefined][]) : []),
+            ...(changed.has("description") ? ([["Description", form.description(draft)]] as [string, string | null | undefined][]) : []),
+            ...(changed.has("price") ? ([["Price", draft.price == null ? null : form.price(draft.price)]] as [string, string | null | undefined][]) : []),
+          ]
         : [
             ["Title", draft.title],
             ["Description", form.description(draft)],
@@ -207,14 +384,16 @@ export function panelView(form: ListingForm, assist: Assist, url: URL, error: st
             ["Condition", draft.condition],
             ["Size", draft.size],
             ["Color", (draft.colors ?? []).join(", ")],
+            ["SKU", draft.sku],
           ];
   const filled = report && report.filled.length > 0 ? `Filled in: ${report.filled.join(", ")}.` : null;
   const missed = left.length > 0 ? `Left for you: ${left.join(", ")}.` : null;
+  const rationale = task.rationale ? `Why: ${task.rationale}` : null;
   return {
     heading: verb.heading(form.platform),
     item: task.itemTitle ?? "",
     instruction: verb.instruction,
-    note: [filled, missed, task.action === "Post" ? form.note : null].filter(Boolean).join(" ") || null,
+    note: [filled, missed, rationale, task.action === "Post" ? form.note : null].filter(Boolean).join(" ") || null,
     error,
     fields: all.flatMap(([label, value]) => (value ? [{ label, value }] : [])),
     submit: form.isForm(url) && task.action !== "Delist" ? form.submit : null,
@@ -222,4 +401,3 @@ export function panelView(form: ListingForm, assist: Assist, url: URL, error: st
     done: verb.done,
   };
 }
-
