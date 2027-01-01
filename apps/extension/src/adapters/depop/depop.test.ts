@@ -494,6 +494,19 @@ describe("the Depop sign-in, read from a page the operator has open", () => {
   });
 
   it("maps 'On its way!' to Shipped and matches Depop prepaid shipping cost from payout math", () => {
+    const receiptWithStateTax = receiptPage({
+      status: "On its way!",
+      itemsPrice: "US$23.00",
+      fees: [["Payment fee", "- US$1.50"]],
+      total: "US$21.50",
+      buyerShipping: "US$6.60",
+    }).replace(
+      "Buyer paid US$6.60 for shipping</p>",
+      "Buyer paid US$6.60 for shipping</p><p>Buyer paid US$2.36 state sales tax. This was facilitated by Depop.</p>",
+    );
+    const parsedReceipt = readReceipt(receiptWithStateTax);
+    expect(parsedReceipt?.buyerTax).toBe(2.36);
+
     const { order } = toIngestOrder(
       {
         id: "484298138734",

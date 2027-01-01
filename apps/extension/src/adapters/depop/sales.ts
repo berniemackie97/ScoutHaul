@@ -126,7 +126,7 @@ export function readReceipt(html: string): Receipt | null {
   }
 
   const joined = texts.join(" ");
-  const buyerTaxMatch = /(?:Buyer paid\s+(US\$[\d,.]+)\s+(?:for|in)\s+(?:sales\s+)?tax|(?:Sales\s+)?tax\s+(US\$[\d,.]+))/i.exec(joined);
+  const buyerTaxMatch = /(?:Buyer paid\s+(US\$[\d,.]+)\s+(?:(?:for|in)\s+)?(?:state\s+|local\s+)?(?:sales\s+)?tax|(?:State\s+|Sales\s+)?tax[:\s]+(US\$[\d,.]+))/i.exec(joined);
   return {
     // The avatar's initials sit where a name would be when the buyer gave none.
     buyerName: name && !/^[A-Z]{1,3}$/.test(name) ? name : null,
