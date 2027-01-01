@@ -32,14 +32,16 @@ const money = (value: number | null | undefined) => formatCurrency(value ?? 0, {
  */
 export function CommandCenter({ overview, work, operator }: { overview: OperatorConsole; work: WorkInbox | null; operator: Operator | null }) {
   return (
-    <div className="space-y-8">
-      <header className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+    <div className="space-y-6">
+      <header className="flex flex-col justify-between gap-2 border-b border-border/70 pb-5 sm:flex-row sm:items-end">
         <div>
-          <p className="text-muted-foreground text-sm">{operator?.organization ?? "Operator workspace"}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Command center</h1>
+          <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.08em]">
+            {operator?.organization ?? "Operator workspace"}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em]">Command center</h1>
           {work ? <p className="text-muted-foreground mt-1 text-sm">{headline(work)}</p> : null}
         </div>
-        <LocalDate className="text-muted-foreground text-xs" />
+        <LocalDate className="text-muted-foreground text-xs font-medium" />
       </header>
 
       {work ? <WorkSummary work={work} /> : null}
@@ -72,7 +74,7 @@ function WorkSummary({ work }: { work: WorkInbox }) {
         <h2 id="work-heading" className="flex items-center gap-2 text-base font-semibold">
           <Inbox className="text-muted-foreground h-4 w-4" aria-hidden /> Work
         </h2>
-        <Link href="/work" className="text-copper inline-flex items-center gap-1 text-sm font-medium hover:underline">
+        <Link href="/work" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors">
           Open Work <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
@@ -88,14 +90,14 @@ function WorkSummary({ work }: { work: WorkInbox }) {
             const late = tasks.filter((task) => task.isLate).length;
             return (
               <Link key={lane.key} href={`/work?lane=${lane.key}`} className="group">
-                <Card className={`h-full p-5 transition-colors group-hover:border-copper/50 ${late > 0 ? "border-warning-border" : ""}`}>
+                <Card className={`h-full p-4 transition-all group-hover:border-foreground/20 group-hover:shadow-elev-md ${late > 0 ? "border-l-2 border-l-amber-500" : ""}`}>
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-semibold">{lane.label}</span>
-                    <span className="text-2xl font-semibold tabular-nums">{count}</span>
+                    <span className="text-sm font-semibold">{lane.label}</span>
+                    <span className="text-2xl font-semibold tracking-tight tabular-nums">{count}</span>
                   </div>
                   <p className="text-muted-foreground mt-1 text-xs">{lane.hint}</p>
                   {late > 0 && <p className="text-destructive mt-2 text-xs font-medium">{late} past due</p>}
-                  <p className="mt-3 truncate text-sm">{tasks[0]?.title}</p>
+                  <p className="text-foreground/85 mt-3 truncate border-t pt-2.5 text-xs">{tasks[0]?.title}</p>
                 </Card>
               </Link>
             );
@@ -119,21 +121,21 @@ function ListingGaps({ work }: { work: WorkInbox }) {
         <h2 id="gaps-heading" className="flex items-center gap-2 text-base font-semibold">
           <Radio className="text-muted-foreground h-4 w-4" aria-hidden /> Listed in one place, not another
         </h2>
-        <Link href="/channels/coverage" className="text-copper inline-flex items-center gap-1 text-sm font-medium hover:underline">
+        <Link href="/channels/coverage" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors">
           Review all <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
-      <Card className="divide-y">
+      <Card className="divide-y overflow-hidden">
         {approved > 0 && (
-          <Link href="/channels/coverage" className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm">
-            <span className="font-medium">Approved, waiting for you to finish on the marketplace</span>
-            <span className="font-semibold tabular-nums">{approved}</span>
+          <Link href="/channels/coverage" className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors">
+            <span className="font-medium">Approved, waiting for marketplace execution</span>
+            <span className="bg-secondary rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums">{approved}</span>
           </Link>
         )}
         {gaps.map((task) => (
-          <Link key={task.key} href={task.actionHref ?? "/channels/coverage"} className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm">
+          <Link key={task.key} href={task.actionHref ?? "/channels/coverage"} className="hover:bg-muted/40 flex items-center justify-between gap-3 px-5 py-3 text-sm transition-colors">
             <span className="truncate">{task.title}</span>
-            <span className="text-copper shrink-0 text-xs font-medium">Review</span>
+            <span className="text-muted-foreground shrink-0 text-xs font-medium">Review →</span>
           </Link>
         ))}
       </Card>
@@ -158,18 +160,18 @@ function TradingCard({ money: trading }: { money: NonNullable<OperatorConsole["m
           <h2 className="text-sm font-semibold">Last {trading.days} days</h2>
           <p className="text-muted-foreground mt-1 text-xs">Compared with the {trading.days} days before.</p>
         </div>
-        <Link href={reportHref} className="text-brand-600 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium hover:underline">
+        <Link href={reportHref} className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium transition-colors">
           Open report <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
-      <dl className="mt-5 grid grid-cols-2 gap-5">
+      <dl className="mt-5 grid grid-cols-2 gap-3">
         {rows.map((row) => (
-          <div key={row.label}>
-            <dt className="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
+          <div key={row.label} className="bg-muted/35 border-border/60 rounded-lg border p-3.5">
+            <dt className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em]">
               <row.icon className="h-3.5 w-3.5" aria-hidden /> {row.label}
             </dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums">{row.value}</dd>
-            <dd className="mt-0.5">
+            <dd className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{row.value}</dd>
+            <dd className="mt-1">
               <Change change={row.change} />
             </dd>
           </div>
@@ -199,11 +201,11 @@ function StockCard({ inventory }: { inventory: NonNullable<OperatorConsole["inve
           <h2 className="text-sm font-semibold">Stock on hand</h2>
           <p className="text-muted-foreground mt-1 text-xs">Everything not yet sold — the same figures as the inventory page.</p>
         </div>
-        <Link href="/inventory?lifecycle=Active" className="text-brand-600 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium hover:underline">
+        <Link href="/inventory?lifecycle=Active" className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium transition-colors">
           Open inventory <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
-      <dl className="mt-5 grid grid-cols-2 gap-5">
+      <dl className="mt-5 grid grid-cols-2 gap-3">
         <Figure label="Items" value={String(inventory.activeItems ?? 0)} icon={Boxes} />
         <Figure label="Capital deployed" value={money(inventory.capitalDeployed)} icon={Wallet} />
         <Figure label="Expected value" value={money(inventory.estimatedResaleValue)} icon={TrendingUp} />
@@ -215,11 +217,11 @@ function StockCard({ inventory }: { inventory: NonNullable<OperatorConsole["inve
 
 function Figure({ label, value, icon: Icon }: { label: string; value: string; icon: LucideIcon }) {
   return (
-    <div>
-      <dt className="text-muted-foreground flex items-center gap-1.5 text-xs uppercase tracking-wide">
+    <div className="bg-muted/35 border-border/60 rounded-lg border p-3.5">
+      <dt className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em]">
         <Icon className="h-3.5 w-3.5" aria-hidden /> {label}
       </dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
     </div>
   );
 }

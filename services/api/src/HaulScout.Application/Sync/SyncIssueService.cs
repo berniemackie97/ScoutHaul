@@ -7,8 +7,8 @@ using HaulScout.Domain.Entities;
 namespace HaulScout.Application.Sync;
 
 /// <summary>
-/// Sync issues as work: grouped by marketplace and kind, each open until a person resolves it or a later scan proves
-/// it gone. A retry asks the agent to scan that account again; the issue closes when the scan shows it fixed.
+/// Sync issues as work: grouped by marketplace and kind, deduplicated per record, and open until a person settles
+/// them or a later scan proves them gone.
 /// </summary>
 public sealed class SyncIssueService(ISyncIssueStore store, SyncHubService hub, ICurrentUserContext currentUser, TimeProvider clock)
 {
@@ -20,20 +20,27 @@ public sealed class SyncIssueService(ISyncIssueStore store, SyncHubService hub, 
         SyncIssueGroupDto[] groups =
         [
             .. rows
-                .GroupBy(row => (Platform: row.Platform, Code: row.Issue.Code ?? SyncIssueCodes.Other))
+                .GroupBy(row => (Platform: row.Platform, Code: EffectiveCode(row.Issue)))
                 .Select(group =>
                 {
                     (string title, string? fix) = SyncIssueCodes.Describe(group.Key.Code);
                     SyncIssueSeverity severity = group.Any(row => row.Issue.Severity == SyncIssueSeverity.Error) ? SyncIssueSeverity.Error : SyncIssueSeverity.Warning;
+                    SyncIssueDto[] collapsed =
+                    [
+                        .. group
+                            .GroupBy(row => CollapseKey(row, group.Key.Code), StringComparer.OrdinalIgnoreCase)
+                            .Select(Collapse)
+                            .OrderByDescending(issue => issue.CreatedAt),
+                    ];
                     return new SyncIssueGroupDto(
                         group.Key.Platform,
                         group.Key.Code,
                         title,
                         fix,
                         severity,
-                        group.Count(),
-                        group.Max(row => row.Issue.CreatedAt),
-                        [.. group.OrderByDescending(row => row.Issue.CreatedAt).Select(ToDto)]);
+                        collapsed.Length,
+                        collapsed.Max(issue => issue.CreatedAt),
+                        collapsed);
                 })
                 .OrderByDescending(group => group.Severity)
                 .ThenByDescending(group => group.LatestAt),
@@ -57,7 +64,37 @@ public sealed class SyncIssueService(ISyncIssueStore store, SyncHubService hub, 
             return AppResult.NotFound("Issue not found.");
         }
 
-        Close(issue, request.Dismiss ? SyncIssueState.Dismissed : SyncIssueState.Resolved, request.Note);
+        SyncIssueState nextState = request.Dismiss ? SyncIssueState.Dismissed : SyncIssueState.Resolved;
+        Close(issue, nextState, request.Note);
+
+        // Close any pre-existing open duplicates for the same record (or same run-level failure on the same account/loop)
+        // so resolving once never leaves an identical twin behind.
+        if (issue.SyncRun is SyncRun run)
+        {
+            string code = EffectiveCode(issue);
+            string? reference = Text.TrimToNull(issue.ExternalReference);
+            IReadOnlyList<SyncRunIssue> siblings = await store.ListOpenByPlatformAsync(currentUser.OrganizationId, run.Platform, cancellationToken);
+            foreach (SyncRunIssue sibling in siblings)
+            {
+                if (sibling.Id == issue.Id || EffectiveCode(sibling) != code)
+                {
+                    continue;
+                }
+
+                bool sameRecord = reference is not null
+                    && string.Equals(Text.TrimToNull(sibling.ExternalReference), reference, StringComparison.OrdinalIgnoreCase);
+                bool sameRunFailure = reference is null
+                    && code == SyncIssueCodes.RunFailed
+                    && sibling.SyncRun?.ChannelAccountId == run.ChannelAccountId
+                    && sibling.SyncRun?.Loop == run.Loop;
+
+                if (sameRecord || sameRunFailure)
+                {
+                    Close(sibling, nextState, request.Note);
+                }
+            }
+        }
+
         await store.SaveChangesAsync(cancellationToken);
         return AppResult.Ok();
     }
@@ -69,15 +106,16 @@ public sealed class SyncIssueService(ISyncIssueStore store, SyncHubService hub, 
             return AppResult<int>.Validation("Name the marketplace.");
         }
 
-        string? code = request.Code == SyncIssueCodes.Other ? null : request.Code;
-        IReadOnlyList<SyncRunIssue> issues = await store.ListOpenInGroupAsync(currentUser.OrganizationId, request.Platform, code, cancellationToken);
-        foreach (SyncRunIssue issue in issues)
+        string targetCode = string.IsNullOrWhiteSpace(request.Code) ? SyncIssueCodes.Other : request.Code.Trim().ToUpperInvariant();
+        IReadOnlyList<SyncRunIssue> open = await store.ListOpenByPlatformAsync(currentUser.OrganizationId, request.Platform, cancellationToken);
+        List<SyncRunIssue> matching = [.. open.Where(issue => EffectiveCode(issue) == targetCode)];
+        foreach (SyncRunIssue issue in matching)
         {
             Close(issue, request.Dismiss ? SyncIssueState.Dismissed : SyncIssueState.Resolved, request.Note);
         }
 
         await store.SaveChangesAsync(cancellationToken);
-        return AppResult<int>.Ok(issues.Count);
+        return AppResult<int>.Ok(matching.Count);
     }
 
     /// <summary>Asks for a fresh scan of the account the issue came from. The issue stays open until that scan shows it gone.</summary>
@@ -113,19 +151,49 @@ public sealed class SyncIssueService(ISyncIssueStore store, SyncHubService hub, 
         issue.Resolution = Text.Fit(Text.TrimToNull(note), 500) ?? (state == SyncIssueState.Dismissed ? "Dismissed." : "Resolved.");
     }
 
-    private static SyncIssueDto ToDto(SyncIssueRow row) => new(
-        row.Issue.Id,
-        row.Issue.SyncRunId,
-        row.AccountName,
-        row.Loop,
-        row.Issue.Severity,
-        row.Issue.ExternalReference,
-        row.Issue.Message,
-        row.Issue.Step,
-        row.Issue.Attempts,
-        row.Issue.Detail,
-        row.Issue.Snapshot is not null,
-        row.Issue.Fix ?? SyncIssueCodes.Describe(row.Issue.Code).Fix,
-        row.Issue.Resolution,
-        row.Issue.CreatedAt);
+    private static string EffectiveCode(SyncRunIssue issue) =>
+        SyncIssueCodes.Effective(issue.Code, issue.Message, issue.Severity == SyncIssueSeverity.Error);
+
+    private static string CollapseKey(SyncIssueRow row, string code)
+    {
+        string? reference = Text.TrimToNull(row.Issue.ExternalReference);
+        if (reference is not null)
+        {
+            return $"{row.ChannelAccountId}|{row.Loop}|{reference}";
+        }
+
+        if (code == SyncIssueCodes.RunFailed)
+        {
+            return $"{row.ChannelAccountId}|{row.Loop}|RUN_FAILED";
+        }
+
+        return row.Issue.Id.ToString("N");
+    }
+
+    private static SyncIssueDto Collapse(IGrouping<string, SyncIssueRow> bucket)
+    {
+        List<SyncIssueRow> ordered = [.. bucket.OrderByDescending(row => row.Issue.CreatedAt)];
+        SyncIssueRow latest = ordered[0];
+        string code = EffectiveCode(latest.Issue);
+        int totalAttempts = Math.Min(100, ordered.Sum(row => Math.Max(1, row.Issue.Attempts)));
+        bool hasSnapshot = ordered.Any(row => row.Issue.Snapshot is not null);
+        string? detail = ordered.Select(row => row.Issue.Detail).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        string? note = ordered.Select(row => row.Issue.Resolution).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+
+        return new SyncIssueDto(
+            latest.Issue.Id,
+            latest.Issue.SyncRunId,
+            latest.AccountName,
+            latest.Loop,
+            ordered.Any(row => row.Issue.Severity == SyncIssueSeverity.Error) ? SyncIssueSeverity.Error : latest.Issue.Severity,
+            latest.Issue.ExternalReference,
+            latest.Issue.Message,
+            latest.Issue.Step,
+            totalAttempts,
+            detail,
+            hasSnapshot,
+            latest.Issue.Fix ?? SyncIssueCodes.Describe(code).Fix,
+            note,
+            latest.Issue.CreatedAt);
+    }
 }

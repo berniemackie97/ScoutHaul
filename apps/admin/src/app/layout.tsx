@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "@overhaul/ui/globals.css";
+import "./admin.css";
 
 // Served from this app, not from Google: a build that reaches a third party's CDN fails when that CDN does.
 const sans = localFont({

@@ -44,11 +44,20 @@ export const facebookMarketplaceAdapter: MarketplaceAdapter = {
     const page = shown ?? (await context.page(sellingUrl));
     assertReadable(page, "selling");
     const session = sessionFromHtml(page.body);
-    if (!session) {
-      throw siteChanged("sign-in");
+    if (session) {
+      return session;
     }
 
-    return session;
+    // Fallback to Facebook's first-party c_user cookie if hydrated DOM stripped inline bootstrap scripts.
+    const cUser = await context.cookie?.("c_user");
+    if (cUser && /^\d+$/.test(cUser) && cUser !== "0") {
+      return { signedIn: true, username: cUser, marketplaceUserId: cUser };
+    }
+    if (cUser === null) {
+      return { signedIn: false, username: null, marketplaceUserId: null };
+    }
+
+    throw siteChanged("sign-in");
   },
 
   sessionFrom(page: PageResponse): Session | null {

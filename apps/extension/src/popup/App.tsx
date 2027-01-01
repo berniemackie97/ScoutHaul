@@ -456,12 +456,41 @@ function Account(props: {
       ) : null}
       {!account.boundUsername ? (
         <>
-          <p className="muted">Not bound to its {account.platform} seller account yet. In HaulScout, open Sync and choose Bind.</p>
-          {home ? (
-            <button className="button" onClick={() => openTab(`${home}/sync`)}>
-              Open HaulScout
-            </button>
-          ) : null}
+          {!adapter ? (
+            <p className="notice notice-warning">
+              This build of HaulScout Sync does not support {account.platform} yet. Install or reload the latest extension build.
+            </p>
+          ) : status?.kind === "no-access" ? (
+            <p className="muted">
+              Allow access to {account.platform} above first, then open HaulScout → Sync to bind this account.
+            </p>
+          ) : status?.kind === "signed-out" ? (
+            <p className="muted">
+              Sign in to {account.platform} in this browser first, then open HaulScout → Sync to bind this account.
+            </p>
+          ) : status?.kind === "signed-in" ? (
+            <>
+              <p className="muted">
+                Signed in as <strong>{status.username}</strong> — ready to bind in HaulScout.
+              </p>
+              {home ? (
+                <button className="button button-primary" onClick={() => openTab(`${home}/sync`)}>
+                  Open Sync to bind
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <p className="muted">
+                Not bound to its {account.platform} seller account yet. Click Refresh above or open Sync in HaulScout.
+              </p>
+              {home ? (
+                <button className="button" onClick={() => openTab(`${home}/sync`)}>
+                  Open HaulScout
+                </button>
+              ) : null}
+            </>
+          )}
         </>
       ) : (
         <ul className="loops">

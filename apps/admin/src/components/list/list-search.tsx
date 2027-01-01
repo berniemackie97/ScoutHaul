@@ -55,7 +55,7 @@ export function ListSearch({
 
   return (
     <form
-      className="bg-card grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_auto]"
+      className="bg-card border-border/80 shadow-elev-sm grid gap-2.5 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto]"
       onSubmit={(event) => {
         event.preventDefault();
         apply(value);
@@ -63,7 +63,7 @@ export function ListSearch({
     >
       <label className="relative">
         <span className="sr-only">{placeholder}</span>
-        <Search className="text-muted-foreground absolute left-3 top-3 h-4 w-4" aria-hidden />
+        <Search className="text-muted-foreground absolute left-3 top-2.5 h-4 w-4" aria-hidden />
         <Input
           name="q"
           value={value}
@@ -75,7 +75,7 @@ export function ListSearch({
           <button
             type="button"
             aria-label="Clear search"
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute right-2 top-2.5 rounded p-0.5 focus-visible:outline-none focus-visible:ring-2"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute right-2 top-2 rounded p-0.5 focus-visible:outline-none focus-visible:ring-2"
             onClick={() => {
               setValue("");
               apply("");
@@ -88,7 +88,7 @@ export function ListSearch({
       {children}
       <button
         type="submit"
-        className="bg-brand-600 hover:bg-brand-700 focus-visible:ring-ring h-10 rounded-lg px-5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2"
+        className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring h-9 rounded-lg px-4 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2"
       >
         Apply
       </button>
@@ -118,13 +118,13 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <p className="text-muted-foreground text-sm">{eyebrow}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
-        {description ? <p className="text-muted-foreground mt-1 max-w-3xl text-sm">{description}</p> : null}
+    <header className="flex flex-col justify-between gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end">
+      <div className="min-w-0">
+        <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-[0.08em]">{eyebrow}</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-foreground">{title}</h1>
+        {description ? <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-relaxed">{description}</p> : null}
       </div>
-      {action}
+      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
     </header>
   );
 }

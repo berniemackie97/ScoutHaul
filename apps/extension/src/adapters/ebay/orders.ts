@@ -159,9 +159,9 @@ export function toIngestOrder(row: EbayOrderRow, ledger: LedgerOrder | undefined
   const shipping = row.shipping ?? 0;
   let tax = row.total === null ? 0 : cents(row.total - subtotal - shipping);
   if (row.total === null) {
-    issues.push({ message: "The order total could not be read, so its sales tax is recorded as none.", externalReference: row.orderId, rejected: false });
+    issues.push({ code: "ORDER_AMOUNTS", message: "The order total could not be read, so its sales tax is recorded as none.", externalReference: row.orderId, rejected: false });
   } else if (tax < 0) {
-    issues.push({ message: "The order total is less than its items and shipping; its sales tax is recorded as none.", externalReference: row.orderId, rejected: false });
+    issues.push({ code: "ORDER_AMOUNTS", message: "The order total is less than its items and shipping; its sales tax is recorded as none.", externalReference: row.orderId, rejected: false });
     tax = 0;
   }
 
@@ -177,7 +177,7 @@ export function toIngestOrder(row: EbayOrderRow, ledger: LedgerOrder | undefined
   let transactionFees = posted ? cents(ledger!.gross! - ledger!.net!) : null;
   if (transactionFees !== null && transactionFees < 0) {
     // A fee credit, or a ledger row misread. Neither is a fee of less than nothing, so the fees wait for a person.
-    issues.push({ message: "eBay's ledger shows fees below nothing for this order, so its fees are left pending.", externalReference: row.orderId, rejected: false });
+    issues.push({ code: "ORDER_AMOUNTS", message: "eBay's ledger shows fees below nothing for this order, so its fees are left pending.", externalReference: row.orderId, rejected: false });
     posted = false;
     transactionFees = null;
   }

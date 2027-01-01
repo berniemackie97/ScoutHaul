@@ -405,20 +405,29 @@ public sealed class SyncAgentService(
         run.Updated += updated;
         run.Unchanged += unchanged;
         run.Rejected += issues.Count(issue => issue.Rejected) + setAside.Count;
-        runs.AddIssues(raised.Select(issue => new SyncRunIssue
+        if (raised.Count > 0)
         {
-            OrganizationId = organizationId,
-            SyncRunId = run.Id,
-            Severity = issue.Rejected ? SyncIssueSeverity.Error : SyncIssueSeverity.Warning,
-            ExternalReference = Text.Fit(issue.ExternalReference, 200),
-            Message = Text.Fit(issue.Message, 1000) ?? "No detail given.",
-            Code = Text.Fit(SyncIssueCodes.Classify(issue.Code, issue.Message, issue.Rejected), 64),
-            Step = Text.Fit(issue.Step ?? (run.Loop == SyncLoopKind.Listings ? "Listings scan" : "Sales scan"), 200),
-            Attempts = Math.Clamp(issue.Attempts ?? 1, 1, 100),
-            Detail = Text.Fit(issue.Detail, SyncIssueCodes.DetailLimit),
-            Snapshot = Text.Fit(issue.Snapshot, SyncIssueCodes.SnapshotLimit),
-            Fix = Text.Fit(issue.Fix, 500),
-        }));
+            await UpsertOpenIssuesAsync(
+                organizationId,
+                run,
+                raised.Select(issue => new SyncRunIssue
+                {
+                    OrganizationId = organizationId,
+                    SyncRunId = run.Id,
+                    Severity = issue.Rejected ? SyncIssueSeverity.Error : SyncIssueSeverity.Warning,
+                    ExternalReference = Text.Fit(issue.ExternalReference, 200),
+                    Message = Text.Fit(issue.Message, 1000) ?? "No detail given.",
+                    Code = Text.Fit(SyncIssueCodes.Classify(issue.Code, issue.Message, issue.Rejected), 64),
+                    Step = Text.Fit(issue.Step ?? (run.Loop == SyncLoopKind.Listings ? "Listings scan" : "Sales scan"), 200),
+                    Attempts = Math.Clamp(issue.Attempts ?? 1, 1, 100),
+                    Detail = Text.Fit(issue.Detail, SyncIssueCodes.DetailLimit),
+                    Snapshot = Text.Fit(issue.Snapshot, SyncIssueCodes.SnapshotLimit),
+                    Fix = Text.Fit(issue.Fix, 500),
+                }),
+                now,
+                cancellationToken);
+        }
+
         await store.SaveChangesAsync(cancellationToken);
 
         return AppResult<AgentRunBatchResultDto>.Ok(new AgentRunBatchResultDto(created, updated, unchanged, loop.LeaseExpiresAt.Value, setAside.Count));
@@ -479,18 +488,23 @@ public sealed class SyncAgentService(
 
         string summary = Text.Clip(FailureSummary(run!.Platform, request.Kind, request.Message), 500)!;
         // A failed scan is an issue someone can open, retry and close, not only a line in the history.
-        runs.AddIssues([new SyncRunIssue
-        {
-            OrganizationId = organizationId,
-            SyncRunId = run.Id,
-            Severity = SyncIssueSeverity.Error,
-            Code = request.Kind == SyncFailureKind.SiteChanged ? SyncIssueCodes.SiteChanged
-                : request.Kind == SyncFailureKind.Network ? SyncIssueCodes.Network
-                : SyncIssueCodes.RunFailed,
-            Step = run.Loop == SyncLoopKind.Listings ? "Listings scan" : "Sales scan",
-            Message = Text.Fit(summary, 1000)!,
-            Detail = Text.Fit(request.Message, SyncIssueCodes.DetailLimit),
-        }]);
+        await UpsertOpenIssuesAsync(
+            organizationId,
+            run,
+            [new SyncRunIssue
+            {
+                OrganizationId = organizationId,
+                SyncRunId = run.Id,
+                Severity = SyncIssueSeverity.Error,
+                Code = request.Kind == SyncFailureKind.SiteChanged ? SyncIssueCodes.SiteChanged
+                    : request.Kind == SyncFailureKind.Network ? SyncIssueCodes.Network
+                    : SyncIssueCodes.RunFailed,
+                Step = run.Loop == SyncLoopKind.Listings ? "Listings scan" : "Sales scan",
+                Message = Text.Fit(summary, 1000)!,
+                Detail = Text.Fit(request.Message, SyncIssueCodes.DetailLimit),
+            }],
+            now,
+            cancellationToken);
         run.Status = SyncRunStatus.Failed;
         run.Summary = summary;
         run.FinishedAt = now;
@@ -673,16 +687,100 @@ public sealed class SyncAgentService(
     private static string? Required(string? value, int max) => Text.Fit(value, max);
 
     /// <summary>
+    /// Deduplicates incoming issues against already-open issues for the same account, loop, kind, and record so
+    /// repeated scans increment attempts in place rather than stacking duplicate open rows.
+    /// </summary>
+    private async Task UpsertOpenIssuesAsync(
+        Guid organizationId,
+        SyncRun run,
+        IEnumerable<SyncRunIssue> incoming,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<SyncRunIssue> existingOpen = await runs.ListOpenIssuesForLoopAsync(
+            organizationId, run.ChannelAccountId, run.Loop, Guid.Empty, cancellationToken);
+        Dictionary<string, SyncRunIssue> byKey = new(StringComparer.OrdinalIgnoreCase);
+        foreach (SyncRunIssue open in existingOpen.OrderByDescending(item => item.CreatedAt))
+        {
+            string? key = DedupeKey(open);
+            if (key is not null)
+            {
+                byKey.TryAdd(key, open);
+            }
+        }
+
+        List<SyncRunIssue> toAdd = [];
+        foreach (SyncRunIssue candidate in incoming)
+        {
+            string? key = DedupeKey(candidate);
+            if (key is not null && byKey.TryGetValue(key, out SyncRunIssue? current))
+            {
+                current.SyncRunId = run.Id;
+                current.Severity = candidate.Severity == SyncIssueSeverity.Error ? SyncIssueSeverity.Error : current.Severity;
+                current.Code = candidate.Code;
+                current.Message = candidate.Message;
+                current.Step = candidate.Step;
+                current.Attempts = Math.Min(100, current.Attempts + Math.Max(1, candidate.Attempts));
+                if (!string.IsNullOrWhiteSpace(candidate.Detail))
+                {
+                    current.Detail = candidate.Detail;
+                }
+
+                if (!string.IsNullOrWhiteSpace(candidate.Snapshot))
+                {
+                    current.Snapshot = candidate.Snapshot;
+                }
+
+                if (!string.IsNullOrWhiteSpace(candidate.Fix))
+                {
+                    current.Fix = candidate.Fix;
+                }
+
+                current.Resolution = null;
+                current.UpdatedAt = now;
+            }
+            else
+            {
+                toAdd.Add(candidate);
+                if (key is not null)
+                {
+                    byKey[key] = candidate;
+                }
+            }
+        }
+
+        if (toAdd.Count > 0)
+        {
+            runs.AddIssues(toAdd);
+        }
+    }
+
+    private static string? DedupeKey(SyncRunIssue issue)
+    {
+        string code = SyncIssueCodes.Effective(issue.Code, issue.Message, issue.Severity == SyncIssueSeverity.Error);
+        string? reference = Text.TrimToNull(issue.ExternalReference);
+        if (reference is not null)
+        {
+            return $"{code}\u001f{reference}";
+        }
+
+        return code is SyncIssueCodes.RunFailed or SyncIssueCodes.SiteChanged or SyncIssueCodes.Network or SyncIssueCodes.Challenge
+            ? code
+            : null;
+    }
+
+    /// <summary>
     /// A finished scan closes earlier issues it shows are gone: anything a complete listings scan did not raise again,
     /// and on any finished scan a photo or network failure that did not recur. The rest wait for a person.
     /// </summary>
     private async Task CloseProvenIssuesAsync(Guid organizationId, SyncRun run, IReadOnlyList<SyncRunIssue> raisedHere, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        HashSet<string> recurring = raisedHere.Select(issue => $"{issue.Code}\u001f{issue.ExternalReference}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> recurring = raisedHere.Select(issue => $"{SyncIssueCodes.Effective(issue.Code, issue.Message, issue.Severity == SyncIssueSeverity.Error)}\u001f{issue.ExternalReference}").ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (SyncRunIssue earlier in await runs.ListOpenIssuesForLoopAsync(organizationId, run.ChannelAccountId, run.Loop, run.Id, cancellationToken))
         {
-            bool transient = earlier.Code is SyncIssueCodes.PhotoFetch or SyncIssueCodes.Network or SyncIssueCodes.RunFailed or SyncIssueCodes.SiteChanged or SyncIssueCodes.PartialScan;
-            if ((run.IsCompleteSnapshot || transient) && !recurring.Contains($"{earlier.Code}\u001f{earlier.ExternalReference}"))
+            string code = SyncIssueCodes.Effective(earlier.Code, earlier.Message, earlier.Severity == SyncIssueSeverity.Error);
+            bool transient = code is SyncIssueCodes.PhotoFetch or SyncIssueCodes.Network or SyncIssueCodes.RunFailed or SyncIssueCodes.SiteChanged or SyncIssueCodes.PartialScan;
+            if ((run.IsCompleteSnapshot || transient) && !recurring.Contains($"{code}\u001f{earlier.ExternalReference}"))
             {
                 earlier.State = SyncIssueState.Resolved;
                 earlier.ResolvedAt = now;

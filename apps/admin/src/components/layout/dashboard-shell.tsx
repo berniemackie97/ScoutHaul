@@ -97,15 +97,15 @@ export function DashboardShell({
             <Menu className="h-5 w-5" />
           </Button>
           <Link href="/" className="flex items-center gap-2">
-            <div className="bg-brand-600 flex h-7 w-7 items-center justify-center rounded-lg">
-              <Package2 className="h-4 w-4 text-white" />
+            <div className="bg-primary flex h-7 w-7 items-center justify-center rounded-lg shadow-sm">
+              <Package2 className="text-primary-foreground h-4 w-4" />
             </div>
-            <span className="text-sm font-bold">HaulScout</span>
+            <span className="text-sm font-semibold tracking-tight">HaulScout</span>
           </Link>
           <CommandPaletteTrigger compact onOpen={() => setPaletteOpen(true)} className="ml-auto" />
         </header>
         <main className="flex-1 overflow-y-auto print:overflow-visible">
-          <div className="p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))] sm:p-6 lg:p-8 print:p-0">
+          <div className="mx-auto w-full max-w-[1360px] px-4 py-6 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 print:max-w-none print:p-0">
             {children}
           </div>
         </main>

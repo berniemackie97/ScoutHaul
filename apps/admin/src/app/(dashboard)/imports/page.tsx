@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, History, RefreshCw } from "lucide-react";
-import { Badge, Card } from "@overhaul/ui";
+import { Badge, Button, Card } from "@overhaul/ui";
 import { ListEmpty, PageHeader } from "@/components/list/list-search";
 import { Pager } from "@/components/list/pager";
 import { countsSentence, coverage, runStatus, type Tone } from "@/features/imports/import-model";
@@ -49,11 +49,13 @@ export default async function ImportsPage({
       <PageHeader
         eyebrow="Marketplaces"
         title="Imports"
-        description="Bring in the marketplaces' own exports. Anything that matches exactly is recorded for you; only genuine questions reach the queues below. Re-importing a file never duplicates anything."
+        description="Upload marketplace CSV exports or review browser sync history. Exact matches record automatically; ambiguous records land in your queues."
         action={
-          <Link href="/sync" className="text-brand-600 inline-flex items-center gap-1.5 text-sm font-medium hover:underline">
-            <RefreshCw className="h-4 w-4" aria-hidden /> Sync from a browser instead
-          </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/sync">
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Sync from browser
+            </Link>
+          </Button>
         }
       />
 

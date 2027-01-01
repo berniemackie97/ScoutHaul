@@ -23,13 +23,13 @@ public sealed class EfSyncIssueStore(HaulScoutDbContext db) : ISyncIssueStore
     public Task<SyncRunIssue?> FindAsync(Guid organizationId, Guid issueId, CancellationToken cancellationToken) =>
         db.SyncRunIssues.Include(issue => issue.SyncRun).FirstOrDefaultAsync(issue => issue.OrganizationId == organizationId && issue.Id == issueId, cancellationToken);
 
-    public async Task<IReadOnlyList<SyncRunIssue>> ListOpenInGroupAsync(Guid organizationId, string platform, string? code, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SyncRunIssue>> ListOpenByPlatformAsync(Guid organizationId, string platform, CancellationToken cancellationToken)
     {
         string lowered = platform.ToLower();
         return await db.SyncRunIssues
+            .Include(issue => issue.SyncRun)
             .Where(issue => issue.OrganizationId == organizationId
                 && issue.State == SyncIssueState.Open
-                && issue.Code == code
                 && issue.SyncRun != null
                 && issue.SyncRun.Platform.ToLower() == lowered)
             .ToListAsync(cancellationToken);

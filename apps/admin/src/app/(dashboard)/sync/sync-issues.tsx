@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowUpRight, Check, ChevronDown, ChevronRight, Clock, Loader2, RotateCcw } from "lucide-react";
 import type { components } from "@overhaul/api-client";
 import { Badge, Button, Card, Notice } from "@overhaul/ui";
+import { PlatformPill } from "@/components/platform-badge";
 import { When } from "@/components/when";
+import { isOpen, type SyncScanRequest } from "@/features/sync/sync-model";
 import { safely } from "@/lib/safe-action";
 import { loadIssueSnapshot, resolveIssue, resolveIssueGroup, retryIssue, type IssueActionResult } from "./issue-actions";
 
@@ -13,93 +16,228 @@ type Issue = components["schemas"]["SyncIssueDto"];
 
 const groupKey = (group: IssueGroup) => `${group.platform}:${group.code}`;
 
+function canRetryByCode(code: string | null | undefined, accountName: string | null | undefined): boolean {
+  if (!accountName) return false;
+  return code !== "CANCELLED_AFTER_SALE" && code !== "ORDER_AMOUNTS" && code !== "PARTIAL_SCAN";
+}
+
+function actionLinkFor(
+  code: string | null | undefined,
+  issue: Issue,
+): { href: string; label: string; primary?: boolean } | null {
+  if (code === "CANCELLED_AFTER_SALE") {
+    return { href: "/imports/orders", label: "Settle cancellation", primary: true };
+  }
+  const ref = issue.externalReference?.trim();
+  if (!ref) return null;
+  if (issue.loop === "Sales" || code === "ORDER_AMOUNTS" || code === "REJECTED") {
+    return {
+      href: `/orders?q=${encodeURIComponent(ref)}`,
+      label: "Inspect order",
+      primary: code === "ORDER_AMOUNTS",
+    };
+  }
+  return null;
+}
+
 /**
- * Open sync issues, grouped by marketplace and kind. Each opens to what happened, where, how often it was tried, what
- * was kept and what fixes it — and closes by a person or by a later scan that proves it gone.
+ * Compact, context-aware attention queue for open sync issues.
+ * Hidden when empty; each row offers the exact action that resolves its kind
+ * (settle cancellation, inspect order, or retry scan with live queued/running state).
  */
-export function SyncIssues({ groups }: { groups: IssueGroup[] }) {
-  const [selected, setSelected] = useState<{ group: string; issue: string } | null>(() =>
-    groups[0]?.issues?.[0] ? { group: groupKey(groups[0]), issue: groups[0].issues[0].id! } : null,
-  );
+export function SyncIssues({
+  groups,
+  requests = [],
+  onRetryQueued,
+}: {
+  groups: IssueGroup[];
+  requests?: SyncScanRequest[];
+  onRetryQueued?: () => void;
+}) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [result, setResult] = useState<IssueActionResult | null>(null);
   const [pending, startTransition] = useTransition();
-  const group = groups.find((entry) => groupKey(entry) === selected?.group);
-  const issue = group?.issues?.find((entry) => entry.id === selected?.issue);
 
   if (groups.length === 0) {
-    return (
-      <Notice tone="success" icon={<CheckCircle2 className="h-4 w-4" />} title="No open sync issues">
-        Anything a scan cannot read is listed here, with what was kept and how to fix it.
-      </Notice>
-    );
+    return null;
   }
 
-  const run = (action: () => Promise<IssueActionResult>) =>
+  const totalCount = groups.reduce((total, entry) => total + (entry.count ?? 0), 0);
+  const hasBlocked = groups.some((entry) => entry.severity === "Error");
+
+  const run = (action: () => Promise<IssueActionResult>, afterOk?: () => void) =>
     startTransition(async () => {
-      setResult(await safely(action));
+      const outcome = await safely(action);
+      setResult(outcome);
+      if (outcome.ok) afterOk?.();
     });
 
   return (
-    <section aria-labelledby="sync-issues" className="space-y-3">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <h2 id="sync-issues" className="text-lg font-semibold">Open issues</h2>
-        <span className="text-muted-foreground text-sm">
-          {groups.reduce((total, entry) => total + (entry.count ?? 0), 0)} across {groups.length} {groups.length === 1 ? "kind" : "kinds"} · one fix clears a group
-        </span>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <Card className="divide-y overflow-hidden p-0">
-          {groups.map((entry) => (
-            <div key={groupKey(entry)}>
-              <div className="bg-muted/40 flex flex-wrap items-center gap-2 px-4 py-2.5">
-                <Badge variant={entry.severity === "Error" ? "destructive" : "warning"}>{entry.severity === "Error" ? "Blocked" : "Partial"}</Badge>
-                <span className="font-medium">{entry.title}</span>
-                <span className="text-muted-foreground text-sm">· {entry.platform} · ×{entry.count}</span>
+    <section aria-labelledby="sync-issues" className="space-y-2.5">
+      <Card className={`overflow-hidden border-l-2 ${hasBlocked ? "border-l-destructive" : "border-l-amber-500"}`}>
+        <div className="bg-muted/35 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+          <div className="flex items-center gap-2">
+            <AlertTriangle
+              className={`h-4 w-4 ${hasBlocked ? "text-destructive" : "text-warning"}`}
+              aria-hidden
+            />
+            <h2 id="sync-issues" className="text-sm font-semibold">
+              Needs attention
+            </h2>
+            <Badge variant={hasBlocked ? "destructive" : "warning"} className="tabular-nums">
+              {totalCount}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {groups.map((entry) =>
+              (entry.count ?? 0) > 1 ? (
                 <Button
+                  key={groupKey(entry)}
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="ml-auto"
+                  className="h-7 px-2 text-xs"
                   disabled={pending}
                   onClick={() => run(() => resolveIssueGroup(entry.platform ?? "", entry.code ?? "", false))}
                 >
-                  Resolve all
+                  Resolve all {entry.platform} ({entry.count})
                 </Button>
-              </div>
-              <ul>
-                {(entry.issues ?? []).map((item) => {
-                  const active = item.id === selected?.issue;
-                  return (
-                    <li key={item.id}>
-                      <button
+              ) : null,
+            )}
+          </div>
+        </div>
+
+        <ul className="divide-y">
+          {groups.flatMap((entry) =>
+            (entry.issues ?? []).map((item) => {
+              const isOpenRow = expandedId === item.id;
+              const blocked = entry.severity === "Error";
+              const link = actionLinkFor(entry.code, item);
+              const retryAllowed = canRetryByCode(entry.code, item.accountName);
+              const liveScan = requests.find(
+                (req) =>
+                  isOpen(req) &&
+                  req.accountName === item.accountName &&
+                  req.loop === item.loop,
+              );
+              const retryRequested = Boolean(item.note?.startsWith("Retry requested"));
+
+              return (
+                <li key={item.id} className="bg-card">
+                  <div className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <button
+                      type="button"
+                      aria-expanded={isOpenRow}
+                      onClick={() => setExpandedId(isOpenRow ? null : item.id ?? null)}
+                      className="group flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                    >
+                      <span className="text-muted-foreground mt-1 shrink-0">
+                        {isOpenRow ? (
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                        )}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${blocked ? "bg-destructive" : "bg-amber-500"}`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <PlatformPill platform={entry.platform} />
+                          <span className="text-sm font-medium text-foreground">{entry.title}</span>
+                          {item.externalReference ? (
+                            <span className="bg-muted/70 text-foreground/80 rounded px-1.5 py-0.5 font-mono text-[11px]">
+                              {item.externalReference}
+                            </span>
+                          ) : null}
+                          {(item.attempts ?? 1) > 1 ? (
+                            <span className="text-muted-foreground text-[11px] tabular-nums">
+                              · seen {item.attempts}×
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
+                          {item.message}
+                        </p>
+                        <p className="text-muted-foreground/80 mt-0.5 text-[11px]">
+                          {[item.accountName ?? "File import", item.step].filter(Boolean).join(" · ")} ·{" "}
+                          <When value={item.createdAt} />
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-2">
+                      {link ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant={link.primary ? "default" : "outline"}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          <Link href={link.href}>
+                            {link.label}
+                            <ArrowUpRight className="h-3 w-3" aria-hidden />
+                          </Link>
+                        </Button>
+                      ) : null}
+
+                      {retryAllowed ? (
+                        liveScan?.status === "Running" ? (
+                          <Badge variant="info" className="h-7 px-2.5 text-xs">
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                            Scanning…
+                          </Badge>
+                        ) : liveScan || retryRequested ? (
+                          <Badge variant="secondary" className="h-7 px-2.5 text-xs">
+                            <Clock className="h-3 w-3" aria-hidden />
+                            Retry queued
+                          </Badge>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={link?.primary ? "outline" : "default"}
+                            className="h-7 px-2.5 text-xs"
+                            disabled={pending}
+                            onClick={() => run(() => retryIssue(item.id!), onRetryQueued)}
+                          >
+                            <RotateCcw className="h-3 w-3" aria-hidden />
+                            Retry scan
+                          </Button>
+                        )
+                      ) : null}
+
+                      <Button
                         type="button"
-                        aria-current={active}
-                        onClick={() => setSelected({ group: groupKey(entry), issue: item.id! })}
-                        className={`w-full px-4 py-3 text-left text-sm transition-colors ${active ? "bg-copper/10" : "hover:bg-muted/50"}`}
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2.5 text-xs"
+                        disabled={pending}
+                        onClick={() => run(() => resolveIssue(item.id!, false, ""))}
                       >
-                        <span className="block truncate font-medium">{item.externalReference ?? item.message}</span>
-                        <span className="text-muted-foreground block truncate text-xs">
-                          {[item.accountName, item.step, `${item.attempts} ${item.attempts === 1 ? "try" : "tries"}`].filter(Boolean).join(" · ")} · <When value={item.createdAt} />
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </Card>
+                        <Check className="h-3 w-3" aria-hidden />
+                        Resolve
+                      </Button>
+                    </div>
+                  </div>
 
-        {group && issue ? <IssueDetail key={issue.id} group={group} issue={issue} pending={pending} run={run} /> : null}
-      </div>
+                  {isOpenRow ? (
+                    <IssueInlineDetail group={entry} issue={item} pending={pending} run={run} />
+                  ) : null}
+                </li>
+              );
+            }),
+          )}
+        </ul>
+      </Card>
 
-      {result && <Notice tone={result.ok ? "success" : "destructive"}>{result.message}</Notice>}
+      {result ? <Notice tone={result.ok ? "success" : "destructive"}>{result.message}</Notice> : null}
     </section>
   );
 }
 
-function IssueDetail({
+function IssueInlineDetail({
   group,
   issue,
   pending,
@@ -115,69 +253,82 @@ function IssueDetail({
   const [loading, startLoading] = useTransition();
 
   return (
-    <Card className="space-y-4 p-5">
-      <div>
-        <p className="text-muted-foreground font-mono text-xs">{group.code} · {group.platform}</p>
-        <h3 className="mt-1 text-lg font-semibold">{group.title}</h3>
-        <p className="mt-1 text-sm">{issue.message}</p>
+    <div className="bg-muted/25 space-y-3 border-t px-4 py-3.5 pl-10 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="font-mono">{group.code}</span>
+        {issue.fix ? (
+          <span className="text-foreground">
+            <strong>Next step:</strong> {issue.fix}
+          </span>
+        ) : null}
       </div>
 
-      <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-sm">
-        <dt className="text-muted-foreground">Record</dt>
-        <dd>{issue.externalReference ?? "—"}</dd>
-        <dt className="text-muted-foreground">Where</dt>
-        <dd>{issue.step ?? "—"}</dd>
-        <dt className="text-muted-foreground">Account</dt>
-        <dd>{issue.accountName ?? "File import"}</dd>
-        <dt className="text-muted-foreground">Tries</dt>
-        <dd className="tabular-nums">{issue.attempts}</dd>
-        <dt className="text-muted-foreground">Seen</dt>
-        <dd>
-          <When value={issue.createdAt} />
-        </dd>
-      </dl>
+      {issue.note ? <p className="text-muted-foreground text-xs">{issue.note}</p> : null}
 
-      {issue.fix && (
-        <Notice tone="info" icon={<AlertTriangle className="h-4 w-4" />} title="Fix">
-          {issue.fix}
-        </Notice>
-      )}
-      {issue.note && <p className="text-muted-foreground text-xs">{issue.note}</p>}
-
-      {(issue.detail || issue.hasSnapshot) && (
-        <details className="rounded-md border px-3 py-2 text-sm" onToggle={(event) => {
-          if ((event.target as HTMLDetailsElement).open && !kept) startLoading(async () => setKept(await loadIssueSnapshot(issue.id!).catch(() => ({ detail: "Could not load the detail. Try again.", snapshot: null }))));
-        }}>
-          <summary className="cursor-pointer font-medium">Technical detail{issue.hasSnapshot ? " and what was read" : ""}</summary>
-          {loading && <p className="text-muted-foreground mt-2 text-xs">Loading…</p>}
-          {kept?.detail && <pre className="bg-muted/50 mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded p-2 font-mono text-xs">{kept.detail}</pre>}
-          {kept?.snapshot && <pre className="bg-muted/50 mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded p-2 font-mono text-xs">{kept.snapshot}</pre>}
+      {issue.detail || issue.hasSnapshot ? (
+        <details
+          className="bg-card rounded-lg border px-3 py-2 text-xs"
+          onToggle={(event) => {
+            if ((event.target as HTMLDetailsElement).open && !kept) {
+              startLoading(async () =>
+                setKept(
+                  await loadIssueSnapshot(issue.id!).catch(() => ({
+                    detail: "Could not load technical detail. Try again.",
+                    snapshot: null,
+                  })),
+                ),
+              );
+            }
+          }}
+        >
+          <summary className="cursor-pointer font-medium text-foreground">
+            Technical detail{issue.hasSnapshot ? " & captured snapshot" : ""}
+          </summary>
+          {loading ? <p className="text-muted-foreground mt-2">Loading…</p> : null}
+          {kept?.detail ? (
+            <pre className="bg-muted/50 mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded p-2 font-mono text-[11px]">
+              {kept.detail}
+            </pre>
+          ) : null}
+          {kept?.snapshot ? (
+            <pre className="bg-muted/50 mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded p-2 font-mono text-[11px]">
+              {kept.snapshot}
+            </pre>
+          ) : null}
         </details>
-      )}
+      ) : null}
 
-      <label className="block text-sm">
-        <span className="text-muted-foreground mb-1 block text-xs">Note (optional)</span>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2"
-          placeholder="What you did about it"
+          className="border-input bg-card focus-visible:ring-ring h-8 flex-1 rounded-md border px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2"
+          placeholder="Optional resolution note…"
+          aria-label="Resolution note"
         />
-      </label>
-
-      <div className="flex flex-wrap gap-2">
-        {issue.accountName && (
-          <Button type="button" size="sm" disabled={pending} onClick={() => run(() => retryIssue(issue.id!))}>
-            <RotateCcw className="mr-2 h-4 w-4" aria-hidden /> Retry
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs"
+            disabled={pending}
+            onClick={() => run(() => resolveIssue(issue.id!, false, note))}
+          >
+            Resolve with note
           </Button>
-        )}
-        <Button type="button" size="sm" variant={issue.accountName ? "outline" : "default"} disabled={pending} onClick={() => run(() => resolveIssue(issue.id!, false, note))}>
-          Mark resolved
-        </Button>
-        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => run(() => resolveIssue(issue.id!, true, note))}>
-          Dismiss
-        </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground hover:text-destructive h-8 text-xs"
+            disabled={pending}
+            onClick={() => run(() => resolveIssue(issue.id!, true, note))}
+          >
+            Dismiss
+          </Button>
+        </div>
       </div>
-    </Card>
+    </div>
   );
 }

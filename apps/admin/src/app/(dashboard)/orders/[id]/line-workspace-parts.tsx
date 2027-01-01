@@ -246,7 +246,7 @@ export function ReturnFlow({
                   done
                     ? "bg-success text-white"
                     : active
-                      ? "bg-brand-600 text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground"
                 }`}
               >

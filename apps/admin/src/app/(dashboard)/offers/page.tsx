@@ -167,7 +167,7 @@ export default async function OffersPage({
                           placeholder="Buyer-visible note"
                           className="border-input bg-background h-9 min-w-44 rounded-md border px-3 text-sm"
                         />
-                        <button className="bg-brand-600 h-9 rounded-md px-3 text-sm font-medium text-white" type="submit">
+                        <button className="bg-primary text-primary-foreground hover:bg-primary/90 h-9 rounded-md px-3 text-sm font-medium shadow-sm transition-colors" type="submit">
                           Accept
                         </button>
                       </form>

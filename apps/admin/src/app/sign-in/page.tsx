@@ -64,7 +64,7 @@ export default function SignInPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-7">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600">
+          <div className="bg-primary flex h-12 w-12 items-center justify-center rounded-xl shadow-sm">
             <Package2 className="h-6 w-6 text-white" aria-hidden />
           </div>
           <div>
