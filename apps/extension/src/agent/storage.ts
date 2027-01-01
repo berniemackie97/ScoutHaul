@@ -1,7 +1,7 @@
 import { storage } from "wxt/utils/storage";
 import { initialGovernorState, type GovernorState } from "./governor";
 import type { FillReport } from "../listing/fill";
-import type { Heartbeat, ListingDraft, ListingTask } from "./types";
+import type { Heartbeat, ListingDraft, ListingExecutionMode, ListingTask } from "./types";
 
 /**
  * Everything the agent keeps, in this browser only (`storage.local`, never synced to other browsers).
@@ -122,6 +122,8 @@ export const syncTabsItem = storage.defineItem<Record<string, number>>("session:
 export interface Assist {
   task: ListingTask;
   draft: ListingDraft;
+  executionMode: ListingExecutionMode;
+  autoBackground?: boolean;
   report: FillReport | null;
 }
 

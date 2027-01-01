@@ -6,13 +6,17 @@ import {
   dayKey,
   holdOf,
   initialGovernorState,
+  maxAutoWritesPerHour,
   maxChecksPerHour,
+  minAutoWriteGapMs,
   nextSlot,
   quiet,
   recordCheck,
   recordOutcome,
   recordRequest,
+  recordWrite,
   resume,
+  writeSlot,
   type GovernorPolicy,
 } from "./governor";
 
@@ -134,5 +138,19 @@ describe("the safety governor", () => {
     // The hourly budget holds even when a person asks.
     expect(checkSlot(state, start + 12 * 60_000, true)).toEqual({ allowed: false, until: start + 60 * 60_000 });
     expect(checkSlot(state, start + 60 * 60_000 + 1, true).allowed).toBe(true);
+  });
+
+  it("paces autonomous listing writes and caps them per hour to avoid bot bursts", () => {
+    let state = recordWrite(initialGovernorState(), start);
+    expect(writeSlot(state, start + 10_000, () => 0)).toEqual({ allowed: true, waitMs: minAutoWriteGapMs - 10_000 });
+    expect(writeSlot(state, start + 10_000, () => 1)).toEqual({ allowed: true, waitMs: minAutoWriteGapMs * 2 - 10_000 });
+
+    for (let i = 1; i < maxAutoWritesPerHour; i++) {
+      state = recordWrite(state, start + i * 60_000);
+    }
+
+    const blocked = writeSlot(state, start + maxAutoWritesPerHour * 60_000, () => 0);
+    expect(blocked.allowed).toBe(false);
+    expect(writeSlot(state, start + 60 * 60_000 + 1, () => 0).allowed).toBe(true);
   });
 });

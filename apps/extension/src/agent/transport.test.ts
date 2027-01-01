@@ -6,7 +6,7 @@ import { AdapterError } from "../adapters/types";
 import { vintedAdapter } from "../adapters/vinted";
 import { assertMarketplaceDestination, judgeTab, pageSettled, SyncTabs, waitForPage, type Clock, type TabLook } from "./transport";
 
-const robots = "https://www.ebay.com/robots.txt";
+const robots = ebayAdapter.workerUrl;
 const readable = ebayAdapter.readable;
 
 function fakeClock(): Clock & { elapsed: () => number } {

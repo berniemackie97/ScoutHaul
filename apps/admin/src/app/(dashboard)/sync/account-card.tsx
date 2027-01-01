@@ -21,7 +21,7 @@ import {
   type SyncPlatformSettings,
   type SyncScanRequest,
 } from "@/features/sync/sync-model";
-import { bindAccount, setSchedule, unbindAccount, type SyncActionResult } from "./actions";
+import { bindAccount, setExecutionModes, setSchedule, unbindAccount, type SyncActionResult } from "./actions";
 import { ScanButton } from "./scan-button";
 import { BADGE, TEXT } from "./sync-chrome";
 
@@ -154,6 +154,45 @@ export function AccountCard(props: {
           {salesNote(account) ? (
             <p className="text-muted-foreground text-xs">{salesNote(account)}</p>
           ) : null}
+
+          <div className="space-y-2 rounded-lg border p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Listing execution</span>
+              <span className="text-muted-foreground text-[11px]">Auto uses human pacing &amp; falls back to Assisted</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { key: "post", label: "Post", value: account.postExecutionMode ?? "Assisted" },
+                  { key: "update", label: "Update", value: account.updateExecutionMode ?? "Assisted" },
+                  { key: "delist", label: "Delist", value: account.delistExecutionMode ?? "Assisted" },
+                ] as const
+              ).map((entry) => (
+                <label key={entry.key} className="flex flex-col gap-1 text-xs">
+                  <span className="text-muted-foreground">{entry.label}</span>
+                  <NativeSelect
+                    aria-label={`${entry.label} mode for ${account.displayName}`}
+                    className="h-8 text-xs"
+                    value={entry.value}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const nextMode = event.target.value as "Assisted" | "Auto";
+                      const modes = {
+                        post: (account.postExecutionMode ?? "Assisted") as "Assisted" | "Auto",
+                        update: (account.updateExecutionMode ?? "Assisted") as "Assisted" | "Auto",
+                        delist: (account.delistExecutionMode ?? "Assisted") as "Assisted" | "Auto",
+                        [entry.key]: nextMode,
+                      };
+                      onRun(() => setExecutionModes(id, modes));
+                    }}
+                  >
+                    <option value="Assisted">Assisted</option>
+                    <option value="Auto">Auto (paced)</option>
+                  </NativeSelect>
+                </label>
+              ))}
+            </div>
+          </div>
 
           {account.boundUsername ? (
             <div className="flex flex-wrap items-end gap-2">

@@ -21,5 +21,6 @@ export type FailureKind = Schemas["SyncFailureKind"];
 export type Pairing = Schemas["PairAgentResultDto"];
 export type ListingTask = Schemas["ListingTaskDto"];
 export type ListingAction = Schemas["ListingTaskAction"];
+export type ListingExecutionMode = Schemas["ListingExecutionMode"];
 export type ListingDraft = Schemas["ListingDraftDto"];
 export type OpenedListingTask = Schemas["AgentListingTaskDto"];

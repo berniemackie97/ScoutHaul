@@ -83,7 +83,11 @@ public sealed class ListingTaskAgentService(
 
         ChannelListing? listing = item.ChannelListings.FirstOrDefault(candidate => candidate.ChannelAccountId == account.Id);
         return AppResult<AgentListingTaskDto>.Ok(new AgentListingTaskDto(
-            ListingTaskService.Describe(task), listing?.ExternalListingId, listing?.ExternalUrl, Draft(task, item)));
+            ListingTaskService.Describe(task),
+            listing?.ExternalListingId,
+            listing?.ExternalUrl,
+            Draft(task, item),
+            task.ExecutionMode));
     }
 
     /// <summary>The person says they submitted it on the marketplace.</summary>
@@ -109,7 +113,24 @@ public sealed class ListingTaskAgentService(
                 break;
 
             case ListingTaskAction.Update when listing is not null:
-                listing.ListedPrice = task.Price ?? listing.ListedPrice;
+                if (task.Price is decimal newPrice && listing.ListedPrice != newPrice)
+                {
+                    listing.ListedPrice = newPrice;
+                    listing.LastPriceChangedAt = now;
+                }
+
+                if (!string.IsNullOrWhiteSpace(task.Title))
+                {
+                    listing.CurrentTitle = task.Title;
+                    listing.LastCopyChangedAt = now;
+                }
+
+                if (!string.IsNullOrWhiteSpace(task.Description))
+                {
+                    listing.CurrentDescription = task.Description;
+                    listing.LastCopyChangedAt = now;
+                }
+
                 listing.LastSyncedAt = now;
                 break;
 
@@ -154,23 +175,45 @@ public sealed class ListingTaskAgentService(
         return photo is null ? null : await photos.ReadOriginalAsync(photo, cancellationToken);
     }
 
-    private static ListingDraftDto Draft(ListingTask task, InventoryItem item) => new(
-        item.Title,
-        item.Description,
-        task.Price,
-        item.Brand,
-        item.Category,
-        item.Condition,
-        item.SizeValue,
-        item.Colors,
-        task.Action != ListingTaskAction.Post
-            ? []
-            : [
-                .. item.Photos
-                    .OrderByDescending(photo => photo.IsHero).ThenBy(photo => photo.SortOrder)
-                    .Take(ListingPlatforms.Find(task.ChannelAccount!.Channel)!.MaxPhotos)
-                    .Select(photo => photo.Id),
-            ]);
+    private static ListingDraftDto Draft(ListingTask task, InventoryItem item)
+    {
+        List<string> changed = task.Action switch
+        {
+            ListingTaskAction.Post => ["photos", "title", "description", "price"],
+            ListingTaskAction.Update => BuildChangedFields(task),
+            _ => [],
+        };
+
+        return new(
+            task.Title ?? item.Title,
+            task.Description ?? item.Description,
+            task.Price,
+            item.Brand,
+            item.Category,
+            item.Condition,
+            item.SizeValue,
+            item.Colors,
+            task.Action != ListingTaskAction.Post
+                ? []
+                : [
+                    .. item.Photos
+                        .OrderByDescending(photo => photo.IsHero).ThenBy(photo => photo.SortOrder)
+                        .Take(ListingPlatforms.Find(task.ChannelAccount!.Channel)!.MaxPhotos)
+                        .Select(photo => photo.Id),
+                ],
+            item.Barcode ?? item.ManufacturerPartNumber ?? item.StorageLocation,
+            changed);
+    }
+
+    private static List<string> BuildChangedFields(ListingTask task)
+    {
+        List<string> fields = [];
+        if (task.Title is not null) fields.Add("title");
+        if (task.Description is not null) fields.Add("description");
+        if (task.Price is not null) fields.Add("price");
+        if (fields.Count == 0) fields.Add("price");
+        return fields;
+    }
 
     private async Task<(ListingTask? Task, InventoryItem? Item)> FindAsync(Guid taskId, CancellationToken cancellationToken)
     {

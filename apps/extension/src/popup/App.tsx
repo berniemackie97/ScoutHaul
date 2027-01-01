@@ -187,6 +187,11 @@ function Connected({ pairing, home }: { pairing: StoredPairing; home: string | n
         <section className="section">
           <h2>Approved listings</h2>
           <p className="muted">Each opens filled in. You check it and submit it.</p>
+          {listingTasks.some((task) => task.executionMode === "Auto" && task.status === "Approved") ? (
+            <button className="button button-small" type="button" onClick={() => void send({ type: "listing-auto-run" })}>
+              Run auto queue now
+            </button>
+          ) : null}
           {listingTasks.slice(0, 20).map((task) => (
             <ApprovedListing key={task.id} task={task} send={send} />
           ))}
@@ -298,15 +303,24 @@ function ApprovedListing({ task, send }: { task: ListingTask; send: Send }) {
     );
   };
 
+  const parts = [
+    task.executionMode === "Auto" ? "Auto (paced)" : "Assisted",
+    task.price != null ? `$${task.price}` : null,
+    task.title ? "title" : null,
+    task.description ? "description" : null,
+  ].filter(Boolean);
+
   return (
     <div className="card">
       <p className="card-title">
         {actionNames[task.action!]} {task.channel}
       </p>
       <p className="card-sub">{task.itemTitle}</p>
+      <p className="hint">{parts.join(" · ")}</p>
+      {task.rationale ? <p className="muted">{task.rationale}</p> : null}
       {problem ? <p className="error">{problem}</p> : null}
       <button className="button button-small" type="button" onClick={open}>
-        {task.status === "Open" ? "Go to it" : "Open"}
+        {task.status === "Open" ? "Go to it" : task.executionMode === "Auto" ? "Run now" : "Open"}
       </button>
     </div>
   );
@@ -334,7 +348,7 @@ function Marketplace(props: { adapter: MarketplaceAdapter; status: MarketplaceSt
         <>
           <p className="muted">
             HaulScout Sync needs your permission to read your {adapter.platform} seller pages in this browser. It reads
-            your account, and fills in a listing form only for a change you approved. You press the button; it never submits anything.
+            your account and fills listing forms only for changes you approved (Assisted by default, or opt-in paced Auto).
           </p>
           <button className="button button-primary" onClick={askForAccess}>
             Allow access to {adapter.platform}

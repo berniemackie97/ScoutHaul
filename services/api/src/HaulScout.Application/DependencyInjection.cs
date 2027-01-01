@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<InventoryPhotoMetadataRepairService>();
         services.AddScoped<InventoryStatusWorkflowService>();
         services.AddScoped<InventoryMergeService>();
+        services.AddScoped<InventoryEvaluationService>();
         services.AddScoped<InventoryListingDifferencesService>();
         services.AddScoped<ListingMatchService>();
         services.AddScoped<HaulScout.Application.Sync.SyncIssueService>();

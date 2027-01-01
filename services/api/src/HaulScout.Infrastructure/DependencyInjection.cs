@@ -71,6 +71,7 @@ public static class DependencyInjection
         // The transaction seam. Scoped, so it shares the request's DbContext and its ambient transaction.
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IInventoryStore, EfInventoryStore>();
+        services.AddScoped<IInventoryEvaluationStore, EfInventoryEvaluationStore>();
         services.AddScoped<IInventoryMergeStore, EfInventoryMergeStore>();
         services.AddScoped<IInventoryListingDifferenceStore, EfInventoryListingDifferenceStore>();
         services.AddScoped<IListingMatchStore, EfListingMatchStore>();

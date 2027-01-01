@@ -72,7 +72,7 @@ export const ebayAdapter: MarketplaceAdapter = {
   origins: ["https://*.ebay.com/*"],
   home: origin,
   requestDomains: ["ebaydesc.com"],
-  workerUrl: `${origin}/robots.txt`,
+  workerUrl: `${origin}/sh/ord/`,
   signInUrl: "https://signin.ebay.com/",
   checkUrl: `${origin}/sh/ord/`,
 

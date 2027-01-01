@@ -12,6 +12,8 @@
     "zip": "wxt zip -b firefox",
     "zip:chrome": "wxt zip -b chrome",
     "release": "node scripts/release.mjs",
+    "sign:firefox": "node scripts/publish-firefox.mjs --sign-only",
+    "publish:firefox": "node scripts/publish-firefox.mjs",
     "postinstall": "wxt prepare",
     "type-check": "wxt prepare && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
@@ -32,6 +34,7 @@
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.46.0",
     "vitest": "^3.1.0",
+    "web-ext": "^10.10.0",
     "wxt": "^0.21.4"
   }
 }

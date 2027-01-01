@@ -50,6 +50,14 @@ export default defineConfig({
               // Declaring what data leaves the browser (below) arrived in Firefox 142; running a
               // function in the page's own world, which the adapters use, in 128.
               strict_min_version: "142.0",
+              // Self-distributed unlisted builds check this manifest for automatic updates.
+              ...(mode !== "development"
+                ? {
+                    update_url:
+                      process.env.WXT_FIREFOX_UPDATE_URL ??
+                      "https://berniemackie97.github.io/ScoutHaul/updates.json",
+                  }
+                : {}),
               // What leaves the browser: the seller's own orders — buyer names and addresses, and money.
               data_collection_permissions: {
                 required: ["personallyIdentifyingInfo", "financialAndPaymentInfo"],

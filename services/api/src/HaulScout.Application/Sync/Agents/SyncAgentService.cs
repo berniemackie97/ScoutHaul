@@ -118,7 +118,8 @@ public sealed class SyncAgentService(
                 .OrderBy(account => account.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Select(account => new AgentAccountDto(
                     account.Id, SyncPlatforms.Find(account.Channel)!.Platform, account.DisplayName, account.BoundUsername,
-                    account.SalesScanEveryMinutes, account.ListingsScanEveryMinutes, Loops(account, loops, now)))
+                    account.SalesScanEveryMinutes, account.ListingsScanEveryMinutes, Loops(account, loops, now),
+                    account.PostExecutionMode, account.UpdateExecutionMode, account.DelistExecutionMode))
                 .ToList(),
             work,
             now,

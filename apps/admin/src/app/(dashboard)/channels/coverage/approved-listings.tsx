@@ -15,10 +15,17 @@ export function ApprovedListings({ tasks }: { tasks: ListingTask[] }) {
         {tasks.slice(0, shown).map((task) => (
           <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{task.itemTitle}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-sm font-medium">{task.itemTitle}</p>
+                {task.executionMode === "Auto" && <Badge variant="info">Auto (paced)</Badge>}
+                {task.source && task.source !== "Operator" && <Badge variant="secondary">{task.source}</Badge>}
+              </div>
               <p className="text-muted-foreground text-xs">
                 {actionName(task.action, task.channel)} · {task.accountName}
                 {task.price != null ? ` · ${formatCurrency(task.price)}` : ""}
+                {task.title ? " · new title" : ""}
+                {task.description ? " · new description" : ""}
+                {task.rationale ? ` · ${task.rationale}` : ""}
                 {task.message ? ` · ${task.message}` : ""}
               </p>
             </div>

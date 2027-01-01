@@ -27,6 +27,7 @@ public static class ListingPhotoRules
     {
         ["eBay"] = [".ebayimg.com", ".ebaystatic.com"],
         ["Vinted"] = [".vinted.net"],
+        ["Facebook Marketplace"] = [".fbcdn.net"],
     };
 
     /// <summary>A short, stable key for one set of photo addresses, so a listing read again with the same photos costs nothing.</summary>

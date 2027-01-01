@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/api-error";
 
 type ScanScope = components["schemas"]["SyncScanScope"];
 type LoopKind = components["schemas"]["SyncLoopKind"];
+type ExecutionMode = components["schemas"]["ListingExecutionMode"];
 
 export type SyncActionResult = { ok: boolean; message: string };
 
@@ -58,6 +59,24 @@ export async function setSchedule(
 
   refresh();
   return { ok: true, message: minutes ? "Schedule saved." : `Scheduled ${loop.toLowerCase()} scans switched off.` };
+}
+
+/** Sets per-action listing execution mode (Assisted vs opt-in Auto) for one channel account. */
+export async function setExecutionModes(
+  channelAccountId: string,
+  modes: { post: ExecutionMode; update: ExecutionMode; delist: ExecutionMode },
+): Promise<SyncActionResult> {
+  const api = await getApiClient();
+  const result = await api.PUT("/api/sync/accounts/{accountId}/execution", {
+    params: { path: { accountId: channelAccountId } },
+    body: modes,
+  });
+  if (!result.data) return { ok: false, message: errorMessage(result.error, "Listing execution modes could not be saved.") };
+
+  refresh();
+  revalidatePath("/channels/coverage");
+  revalidatePath("/inventory/evaluation");
+  return { ok: true, message: "Listing execution modes saved." };
 }
 
 /** Switches keeping item photos in step with their marketplace listings on or off, for the whole business. */

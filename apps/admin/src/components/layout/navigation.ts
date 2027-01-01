@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Settings,
   ShoppingCart,
+  Sparkles,
   Truck,
   Users,
   Wrench,
@@ -58,7 +59,7 @@ export const navGroups: NavGroup[] = [
   {
     label: "Marketplaces",
     items: [
-      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "cross-list", "crosspost", "listings", "coverage", "mercari", "where listed"], requires: needs(permission.listings) },
+      { name: "Channels", href: "/channels", icon: Radio, keywords: ["marketplaces", "ebay", "facebook", "cross-list", "crosspost", "listings", "coverage", "mercari", "where listed"], requires: needs(permission.listings) },
       { name: "Sync", href: "/sync", icon: RefreshCw, keywords: ["extension", "browser", "scan", "ebay sales", "automatic", "schedule", "marketplace"], requires: needs(permission.listings) },
       { name: "Imports", href: "/imports", icon: FileSpreadsheet, keywords: ["csv", "upload", "ebay report", "history", "marketplace"] },
     ],
@@ -76,6 +77,7 @@ export const navGroups: NavGroup[] = [
     label: "Intelligence",
     items: [
       { name: "Reports", href: "/analytics", icon: BarChart3, keywords: ["analytics", "profit", "numbers", "p&l"], requires: needs(permission.reports) },
+      { name: "Evaluate & Reprice", href: "/inventory/evaluation", icon: Sparkles, keywords: ["aging", "stale", "reprice", "agent", "proposals", "claude", "gemini", "grok", "automation"], requires: needs(permission.listings) },
       { name: "Sales tax", href: "/tax", icon: Landmark, keywords: ["dr-15", "florida", "return", "filing", "surtax", "use tax", "dor"], requires: needs(permission.finance) },
     ],
   },

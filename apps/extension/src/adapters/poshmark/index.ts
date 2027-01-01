@@ -100,7 +100,7 @@ export const poshmarkAdapter: MarketplaceAdapter = {
   platform: "Poshmark",
   origins: ["https://*.poshmark.com/*"],
   home: origin,
-  workerUrl: `${origin}/robots.txt`,
+  workerUrl: `${origin}/`,
   signInUrl: `${origin}/login`,
   checkUrl: origin,
 

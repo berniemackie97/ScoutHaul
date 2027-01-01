@@ -78,6 +78,8 @@ public sealed class HaulScoutDbContext(
     public DbSet<PlatformOrder> PlatformOrders => Set<PlatformOrder>();
     public DbSet<PlatformListing> PlatformListings => Set<PlatformListing>();
     public DbSet<ListingTask> ListingTasks => Set<ListingTask>();
+    public DbSet<InventoryEvaluationPolicy> InventoryEvaluationPolicies => Set<InventoryEvaluationPolicy>();
+    public DbSet<InventoryRecommendation> InventoryRecommendations => Set<InventoryRecommendation>();
     public DbSet<WorkSnooze> WorkSnoozes => Set<WorkSnooze>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
     public DbSet<SyncRunIssue> SyncRunIssues => Set<SyncRunIssue>();
@@ -905,6 +907,9 @@ public sealed class HaulScoutDbContext(
             entity.Property(item => item.Notes).HasMaxLength(2000);
             entity.Property(item => item.BoundUsername).HasMaxLength(120);
             entity.Property(item => item.BoundMarketplaceUserId).HasMaxLength(120);
+            entity.Property(item => item.PostExecutionMode).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ListingExecutionMode.Assisted);
+            entity.Property(item => item.UpdateExecutionMode).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ListingExecutionMode.Assisted);
+            entity.Property(item => item.DelistExecutionMode).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ListingExecutionMode.Assisted);
             entity.HasIndex(item => new { item.OrganizationId, item.Channel });
             entity.HasIndex(item => new { item.OrganizationId, item.DisplayName }).IsUnique();
         });
@@ -916,6 +921,8 @@ public sealed class HaulScoutDbContext(
             entity.Property(item => item.ExternalListingId).HasMaxLength(200);
             entity.Property(item => item.ExternalUrl).HasMaxLength(1000);
             entity.Property(item => item.ImageHash).HasMaxLength(128);
+            entity.Property(item => item.CurrentTitle).HasMaxLength(300);
+            entity.Property(item => item.CurrentDescription).HasMaxLength(4000);
             entity.Property(item => item.LastError).HasMaxLength(2000);
             ConfigureMoney(entity.Property(item => item.ListedPrice));
             // One listing row per item per channel account.
@@ -1074,6 +1081,11 @@ public sealed class HaulScoutDbContext(
             entity.ToTable("ListingTasks");
             entity.Property(item => item.Action).HasConversion<string>().HasMaxLength(16);
             entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.ExecutionMode).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ListingExecutionMode.Assisted);
+            entity.Property(item => item.Title).HasMaxLength(300);
+            entity.Property(item => item.Description).HasMaxLength(4000);
+            entity.Property(item => item.Rationale).HasMaxLength(500);
+            entity.Property(item => item.Source).HasMaxLength(60);
             entity.Property(item => item.Message).HasMaxLength(500);
             entity.Property(item => item.Version).IsConcurrencyToken();
             ConfigureMoney(entity.Property(item => item.Price));
@@ -1082,6 +1094,46 @@ public sealed class HaulScoutDbContext(
             entity.HasIndex(item => new { item.OrganizationId, item.InventoryItemId, item.ChannelAccountId })
                 .IsUnique()
                 .HasFilter("\"Status\" IN ('Approved', 'Open')");
+            entity.HasOne(item => item.InventoryItem).WithMany().HasForeignKey(item => item.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.ChannelAccount).WithMany().HasForeignKey(item => item.ChannelAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InventoryEvaluationPolicy>(entity =>
+        {
+            entity.ToTable("InventoryEvaluationPolicies");
+            entity.Property(item => item.AgingMarkdownPercent).HasPrecision(5, 2);
+            entity.Property(item => item.StaleMarkdownPercent).HasPrecision(5, 2);
+            entity.Property(item => item.AgedMarkdownPercent).HasPrecision(5, 2);
+            entity.Property(item => item.MinProfitMarginPercent).HasPrecision(5, 2);
+            entity.Property(item => item.MaxSingleDropPercent).HasPrecision(5, 2);
+            ConfigureMoney(entity.Property(item => item.MinNetProfitDollars));
+            entity.HasIndex(item => item.OrganizationId).IsUnique();
+        });
+
+        modelBuilder.Entity<InventoryRecommendation>(entity =>
+        {
+            entity.ToTable("InventoryRecommendations");
+            entity.Property(item => item.Action).HasConversion<string>().HasMaxLength(16);
+            entity.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Category).HasConversion<string>().HasMaxLength(20);
+            entity.Property(item => item.Priority).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.RuleCode).HasMaxLength(64).IsRequired();
+            entity.Property(item => item.Source).HasMaxLength(60).IsRequired();
+            entity.Property(item => item.Rationale).HasMaxLength(600).IsRequired();
+            entity.Property(item => item.CurrentTitle).HasMaxLength(300);
+            entity.Property(item => item.SuggestedTitle).HasMaxLength(300);
+            entity.Property(item => item.CurrentDescription).HasMaxLength(4000);
+            entity.Property(item => item.SuggestedDescription).HasMaxLength(4000);
+            entity.Property(item => item.DismissReason).HasMaxLength(300);
+            entity.Property(item => item.EvidenceJson).HasMaxLength(4000);
+            entity.Property(item => item.GuardrailWarningsJson).HasMaxLength(4000);
+            entity.Property(item => item.EstimatedMarginPercent).HasPrecision(7, 2);
+            ConfigureMoney(entity.Property(item => item.CurrentPrice));
+            ConfigureMoney(entity.Property(item => item.SuggestedPrice));
+            ConfigureMoney(entity.Property(item => item.EstimatedNetProceeds));
+            ConfigureMoney(entity.Property(item => item.EstimatedProfit));
+            entity.HasIndex(item => new { item.OrganizationId, item.Status });
+            entity.HasIndex(item => new { item.OrganizationId, item.InventoryItemId, item.ChannelAccountId });
             entity.HasOne(item => item.InventoryItem).WithMany().HasForeignKey(item => item.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(item => item.ChannelAccount).WithMany().HasForeignKey(item => item.ChannelAccountId).OnDelete(DeleteBehavior.Cascade);
         });

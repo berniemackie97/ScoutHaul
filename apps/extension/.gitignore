@@ -2,5 +2,6 @@
 .wxt/
 stats.html
 web-ext.config.ts
+web-ext-artifacts/
 chrome-mv3/
 firefox-mv3/

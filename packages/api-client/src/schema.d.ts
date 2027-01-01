@@ -2827,6 +2827,499 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    minAgeDays?: number;
+                    includeAll?: boolean;
+                    maxItems?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InventoryEvaluationResponseDto"];
+                        "application/json": components["schemas"]["InventoryEvaluationResponseDto"];
+                        "text/json": components["schemas"]["InventoryEvaluationResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InventoryRecommendationDto"][];
+                        "application/json": components["schemas"]["InventoryRecommendationDto"][];
+                        "text/json": components["schemas"]["InventoryRecommendationDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    focus?: string;
+                    minAgeDays?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkflowPromptDto"];
+                        "application/json": components["schemas"]["WorkflowPromptDto"];
+                        "text/json": components["schemas"]["WorkflowPromptDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EvaluationTaskOutcomeDto"][];
+                        "application/json": components["schemas"]["EvaluationTaskOutcomeDto"][];
+                        "text/json": components["schemas"]["EvaluationTaskOutcomeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RefreshEvaluationResultDto"];
+                        "application/json": components["schemas"]["RefreshEvaluationResultDto"];
+                        "text/json": components["schemas"]["RefreshEvaluationResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/recommendations/batch-triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BatchTriageRecommendationsRequest"];
+                    "text/json": components["schemas"]["BatchTriageRecommendationsRequest"];
+                    "application/*+json": components["schemas"]["BatchTriageRecommendationsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BatchTriageRecommendationsResultDto"];
+                        "application/json": components["schemas"]["BatchTriageRecommendationsResultDto"];
+                        "text/json": components["schemas"]["BatchTriageRecommendationsResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEvaluationPolicyRequest"];
+                    "text/json": components["schemas"]["UpdateEvaluationPolicyRequest"];
+                    "application/*+json": components["schemas"]["UpdateEvaluationPolicyRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InventoryEvaluationPolicyDto"];
+                        "application/json": components["schemas"]["InventoryEvaluationPolicyDto"];
+                        "text/json": components["schemas"]["InventoryEvaluationPolicyDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                    "text/json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                    "application/*+json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                        "application/json": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                        "text/json": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/recommendations/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ApproveRecommendationRequest"];
+                    "text/json": components["schemas"]["ApproveRecommendationRequest"];
+                    "application/*+json": components["schemas"]["ApproveRecommendationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ListingTaskDto"];
+                        "application/json": components["schemas"]["ListingTaskDto"];
+                        "text/json": components["schemas"]["ListingTaskDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/recommendations/approve-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BulkApproveRecommendationsRequest"];
+                    "text/json": components["schemas"]["BulkApproveRecommendationsRequest"];
+                    "application/*+json": components["schemas"]["BulkApproveRecommendationsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BulkApproveRecommendationsResultDto"];
+                        "application/json": components["schemas"]["BulkApproveRecommendationsResultDto"];
+                        "text/json": components["schemas"]["BulkApproveRecommendationsResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/recommendations/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DismissRecommendationRequest"];
+                    "text/json": components["schemas"]["DismissRecommendationRequest"];
+                    "application/*+json": components["schemas"]["DismissRecommendationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/evaluation/recommendations/{id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SnoozeRecommendationRequest"];
+                    "text/json": components["schemas"]["SnoozeRecommendationRequest"];
+                    "application/*+json": components["schemas"]["SnoozeRecommendationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/listing/generate": {
         parameters: {
             query?: never;
@@ -3134,6 +3627,167 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    minAgeDays?: number;
+                    includeAll?: boolean;
+                    maxItems?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InventoryEvaluationResponseDto"];
+                        "application/json": components["schemas"]["InventoryEvaluationResponseDto"];
+                        "text/json": components["schemas"]["InventoryEvaluationResponseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/evaluation/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    focus?: string;
+                    minAgeDays?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["WorkflowPromptDto"];
+                        "application/json": components["schemas"]["WorkflowPromptDto"];
+                        "text/json": components["schemas"]["WorkflowPromptDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/evaluation/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                    "text/json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                    "application/*+json": components["schemas"]["ApplyEvaluationProposalsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                        "application/json": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                        "text/json": components["schemas"]["ApplyEvaluationProposalsResultDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/agent/evaluation/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RefreshEvaluationResultDto"];
+                        "application/json": components["schemas"]["RefreshEvaluationResultDto"];
+                        "text/json": components["schemas"]["RefreshEvaluationResultDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9737,6 +10391,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sync/accounts/{accountId}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateListingExecutionRequest"];
+                    "text/json": components["schemas"]["UpdateListingExecutionRequest"];
+                    "application/*+json": components["schemas"]["UpdateListingExecutionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SyncOverviewDto"];
+                        "application/json": components["schemas"]["SyncOverviewDto"];
+                        "text/json": components["schemas"]["SyncOverviewDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sync/photos": {
         parameters: {
             query?: never;
@@ -11084,6 +11783,9 @@ export interface components {
             /** Format: int32 */
             listingsEveryMinutes?: number | null;
             loops?: components["schemas"]["AgentLoopDto"][] | null;
+            postExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            updateExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            delistExecutionMode?: components["schemas"]["ListingExecutionMode"];
         };
         AgentHeartbeatDto: {
             /** Format: uuid */
@@ -11110,6 +11812,7 @@ export interface components {
             externalListingId?: string | null;
             listingUrl?: string | null;
             draft?: components["schemas"]["ListingDraftDto"];
+            executionMode?: components["schemas"]["ListingExecutionMode"];
         };
         AgentLoopDto: {
             loop?: components["schemas"]["SyncLoopKind"];
@@ -11145,6 +11848,22 @@ export interface components {
             maxRequestsPerDay?: number;
             /** Format: int32 */
             historyDays?: number;
+        };
+        AgentProposalInput: {
+            /** Format: uuid */
+            inventoryItemId?: string;
+            action?: components["schemas"]["ListingTaskAction"];
+            /** Format: uuid */
+            channelAccountId?: string | null;
+            channel?: string | null;
+            /** Format: double */
+            price?: number | null;
+            title?: string | null;
+            description?: string | null;
+            rationale?: string | null;
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            allowPossibleDuplicate?: boolean;
+            evidence?: string[] | null;
         };
         AgentRunBatchRequest: {
             orders?: components["schemas"]["IngestPlatformOrderInput"][] | null;
@@ -11205,6 +11924,19 @@ export interface components {
             /** Format: uuid */
             scanRequestId?: string | null;
         };
+        ApplyEvaluationProposalsRequest: {
+            proposals?: components["schemas"]["AgentProposalInput"][] | null;
+            sourceAgent?: string | null;
+            dryRun?: boolean;
+            stageForReview?: boolean;
+        };
+        ApplyEvaluationProposalsResultDto: {
+            dryRun?: boolean;
+            approved?: components["schemas"]["ListingTaskDto"][] | null;
+            refused?: components["schemas"]["CoverageRefusalDto"][] | null;
+            previews?: components["schemas"]["EvaluationProposalPreviewDto"][] | null;
+            staged?: components["schemas"]["InventoryRecommendationDto"][] | null;
+        };
         ApplyListingDifferenceRequest: {
             /** Format: uuid */
             listingId?: string;
@@ -11262,6 +11994,11 @@ export interface components {
             /** Format: double */
             price?: number | null;
             allowPossibleDuplicate?: boolean;
+            title?: string | null;
+            description?: string | null;
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            rationale?: string | null;
+            source?: string | null;
         };
         ApproveListingTasksRequest: {
             tasks?: components["schemas"]["ApproveListingTaskInput"][] | null;
@@ -11269,6 +12006,14 @@ export interface components {
         ApproveListingTasksResultDto: {
             approved?: components["schemas"]["ListingTaskDto"][] | null;
             refused?: components["schemas"]["CoverageRefusalDto"][] | null;
+        };
+        ApproveRecommendationRequest: {
+            /** Format: double */
+            price?: number | null;
+            title?: string | null;
+            description?: string | null;
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            allowPossibleDuplicate?: boolean;
         };
         AssignTaskRequest: {
             /** Format: uuid */
@@ -11295,6 +12040,19 @@ export interface components {
         };
         BatchInventoryRequest: {
             ids?: string[] | null;
+        };
+        /** @enum {string} */
+        BatchTriageAction: "Snooze" | "Dismiss";
+        BatchTriageRecommendationsRequest: {
+            recommendationIds?: string[] | null;
+            action?: components["schemas"]["BatchTriageAction"];
+            /** Format: int32 */
+            snoozeDays?: number;
+            reason?: string | null;
+        };
+        BatchTriageRecommendationsResultDto: {
+            /** Format: int32 */
+            updated?: number;
         };
         BindSyncAccountRequest: {
             username?: string | null;
@@ -11327,6 +12085,15 @@ export interface components {
             inventoryPurchases?: number;
             /** Format: double */
             remainingAmount?: number;
+        };
+        BulkApproveRecommendationsRequest: {
+            recommendationIds?: string[] | null;
+            vettedOnly?: boolean;
+            executionModeOverride?: components["schemas"]["ListingExecutionMode"];
+        };
+        BulkApproveRecommendationsResultDto: {
+            approved?: components["schemas"]["ListingTaskDto"][] | null;
+            refused?: components["schemas"]["CoverageRefusalDto"][] | null;
         };
         BulkInventoryUpdateResultDto: {
             /** Format: int32 */
@@ -11832,6 +12599,9 @@ export interface components {
         };
         /** @enum {string} */
         DimensionUnit: "Inches" | "Centimeters";
+        DismissRecommendationRequest: {
+            reason?: string | null;
+        };
         /** @enum {string} */
         Dr15Destination: "FloridaCounty" | "OutsideFlorida" | "Unknown";
         /** @enum {string} */
@@ -11930,6 +12700,129 @@ export interface components {
             confidence?: string | null;
             rationale?: string | null;
             isWide?: boolean;
+        };
+        EvaluationAccountSummaryDto: {
+            /** Format: uuid */
+            id?: string;
+            channel?: string | null;
+            displayName?: string | null;
+            canAssist?: boolean;
+            postExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            updateExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            delistExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            /** Format: double */
+            estimatedFeePercent?: number;
+            /** Format: int32 */
+            titleMaxLength?: number;
+        };
+        EvaluationListingDto: {
+            /** Format: uuid */
+            channelAccountId?: string;
+            channel?: string | null;
+            accountName?: string | null;
+            status?: components["schemas"]["ChannelListingStatus"];
+            /** Format: double */
+            listedPrice?: number | null;
+            /** Format: int32 */
+            daysListed?: number | null;
+            externalListingId?: string | null;
+            externalUrl?: string | null;
+            /** Format: double */
+            estimatedNetProceeds?: number | null;
+            /** Format: date-time */
+            lastPriceChangedAt?: string | null;
+            /** Format: date-time */
+            lastCopyChangedAt?: string | null;
+            /** Format: double */
+            dailyImpressions?: number | null;
+            /** Format: double */
+            clickThroughRate?: number | null;
+            /** Format: double */
+            salesConversionRate?: number | null;
+            qualityAction?: string | null;
+        };
+        EvaluationProposalPreviewDto: {
+            /** Format: int32 */
+            index?: number;
+            /** Format: uuid */
+            inventoryItemId?: string;
+            itemTitle?: string | null;
+            /** Format: uuid */
+            channelAccountId?: string | null;
+            accountName?: string | null;
+            channel?: string | null;
+            action?: components["schemas"]["ListingTaskAction"];
+            /** Format: double */
+            price?: number | null;
+            title?: string | null;
+            description?: string | null;
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            rationale?: string | null;
+            accepted?: boolean;
+            reason?: string | null;
+            possibleDuplicate?: boolean;
+            vettingPassed?: boolean;
+            /** Format: int32 */
+            confidenceScore?: number;
+            /** Format: double */
+            estimatedProfit?: number | null;
+            /** Format: double */
+            estimatedMarginPercent?: number | null;
+            guardrailWarnings?: string[] | null;
+        };
+        EvaluationSuggestionDto: {
+            /** Format: uuid */
+            channelAccountId?: string;
+            channel?: string | null;
+            accountName?: string | null;
+            action?: components["schemas"]["ListingTaskAction"];
+            /** Format: double */
+            currentPrice?: number | null;
+            /** Format: double */
+            suggestedPrice?: number | null;
+            suggestedTitle?: string | null;
+            suggestedDescription?: string | null;
+            rationale?: string | null;
+            priority?: string | null;
+            ruleCode?: string | null;
+            category?: components["schemas"]["RecommendationCategory"];
+            /** Format: int32 */
+            confidenceScore?: number;
+            vettingPassed?: boolean;
+            /** Format: double */
+            estimatedNetProceeds?: number | null;
+            /** Format: double */
+            estimatedProfit?: number | null;
+            /** Format: double */
+            estimatedMarginPercent?: number | null;
+            evidence?: string[] | null;
+            guardrailWarnings?: string[] | null;
+        };
+        EvaluationTaskOutcomeDto: {
+            /** Format: uuid */
+            taskId?: string;
+            /** Format: uuid */
+            inventoryItemId?: string;
+            itemTitle?: string | null;
+            channel?: string | null;
+            accountName?: string | null;
+            action?: components["schemas"]["ListingTaskAction"];
+            status?: components["schemas"]["ListingTaskStatus"];
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            /** Format: double */
+            price?: number | null;
+            updatedTitle?: boolean;
+            updatedDescription?: boolean;
+            rationale?: string | null;
+            source?: string | null;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            message?: string | null;
+            soldSinceTask?: boolean;
+            /** Format: date-time */
+            soldAt?: string | null;
         };
         /** @enum {string} */
         ExpenseCategory: "InventoryPurchase" | "Shipping" | "Supplies" | "PlatformFee" | "PaymentFee" | "Refund" | "Fuel" | "Storage" | "Other";
@@ -12220,6 +13113,8 @@ export interface components {
             message?: string | null;
         };
         /** @enum {string} */
+        InventoryAgeBucket: "Fresh" | "Aging" | "Stale" | "Aged";
+        /** @enum {string} */
         InventoryAttention: "Unlisted" | "Aged" | "MissingPhotos" | "MissingCost" | "MissingValue" | "MissingLocation";
         /** @enum {string} */
         InventoryAuthenticityStatus: "NotAssessed" | "Authentic" | "LikelyAuthentic" | "NeedsVerification" | "Replica" | "Counterfeit";
@@ -12247,6 +13142,108 @@ export interface components {
         };
         /** @enum {string} */
         InventoryCompletenessStatus: "Unknown" | "Complete" | "MissingAccessories" | "MissingParts" | "Incomplete";
+        InventoryEvaluationItemDto: {
+            /** Format: uuid */
+            id?: string;
+            title?: string | null;
+            description?: string | null;
+            brand?: string | null;
+            category?: string | null;
+            condition?: string | null;
+            size?: string | null;
+            colors?: string[] | null;
+            thumbnailUrl?: string | null;
+            status?: components["schemas"]["InventoryStatus"];
+            /** Format: double */
+            shelfPrice?: number;
+            /** Format: double */
+            purchasePrice?: number | null;
+            /** Format: double */
+            estimatedSalePrice?: number | null;
+            /** Format: int32 */
+            daysListed?: number;
+            ageBucket?: components["schemas"]["InventoryAgeBucket"];
+            activeListings?: components["schemas"]["EvaluationListingDto"][] | null;
+            missingAccountIds?: string[] | null;
+            suggestions?: components["schemas"]["EvaluationSuggestionDto"][] | null;
+            /** Format: int32 */
+            pendingTaskCount?: number;
+            /** Format: double */
+            soldCompMedian?: number | null;
+            /** Format: int32 */
+            soldCompCount?: number;
+            /** Format: int32 */
+            photoCount?: number;
+            qualitySignals?: string[] | null;
+        };
+        InventoryEvaluationPolicyDto: {
+            /** Format: int32 */
+            agingDays?: number;
+            /** Format: int32 */
+            staleDays?: number;
+            /** Format: int32 */
+            agedDays?: number;
+            /** Format: double */
+            agingMarkdownPercent?: number;
+            /** Format: double */
+            staleMarkdownPercent?: number;
+            /** Format: double */
+            agedMarkdownPercent?: number;
+            /** Format: int32 */
+            repriceCooldownDays?: number;
+            /** Format: double */
+            minProfitMarginPercent?: number;
+            /** Format: double */
+            minNetProfitDollars?: number;
+            /** Format: double */
+            maxSingleDropPercent?: number;
+            autoApproveSafeMarkdowns?: boolean;
+            autoApproveDelistsOnSold?: boolean;
+        };
+        InventoryEvaluationResponseDto: {
+            /** Format: date-time */
+            generatedAt?: string;
+            summary?: components["schemas"]["InventoryEvaluationSummaryDto"];
+            accounts?: components["schemas"]["EvaluationAccountSummaryDto"][] | null;
+            items?: components["schemas"]["InventoryEvaluationItemDto"][] | null;
+            agentBriefPrompt?: string | null;
+            policy?: components["schemas"]["InventoryEvaluationPolicyDto"];
+            recommendations?: components["schemas"]["InventoryRecommendationDto"][] | null;
+            recentTasks?: components["schemas"]["EvaluationTaskOutcomeDto"][] | null;
+            workflowPrompts?: components["schemas"]["WorkflowPromptDto"][] | null;
+        };
+        InventoryEvaluationSummaryDto: {
+            /** Format: int32 */
+            totalEvaluated?: number;
+            /** Format: int32 */
+            freshCount?: number;
+            /** Format: int32 */
+            agingCount?: number;
+            /** Format: int32 */
+            staleCount?: number;
+            /** Format: int32 */
+            agedCount?: number;
+            /** Format: int32 */
+            totalCoverageGaps?: number;
+            /** Format: int32 */
+            suggestedPriceDrops?: number;
+            /** Format: int32 */
+            suggestedCrossPosts?: number;
+            /** Format: int32 */
+            suggestedDelists?: number;
+            /** Format: double */
+            capitalTiedUp?: number;
+            /** Format: int32 */
+            pendingReviewCount?: number;
+            /** Format: int32 */
+            vettedCleanCount?: number;
+            /** Format: int32 */
+            warningCount?: number;
+            /** Format: int32 */
+            completedTasksLast30d?: number;
+            /** Format: int32 */
+            soldAfterTaskLast30d?: number;
+        };
         /** @enum {string} */
         InventoryFunctionalStatus: "Unknown" | "Untested" | "FullyFunctional" | "FunctionalWithIssues" | "Intermittent" | "NonFunctional" | "PartsOnly";
         InventoryIssueDto: {
@@ -12400,6 +13397,62 @@ export interface components {
             uploadedUrl?: string | null;
             photos?: components["schemas"]["InventoryPhotoDto"][] | null;
         };
+        InventoryRecommendationDto: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            inventoryItemId?: string;
+            itemTitle?: string | null;
+            thumbnailUrl?: string | null;
+            /** Format: int32 */
+            daysListed?: number;
+            ageBucket?: components["schemas"]["InventoryAgeBucket"];
+            /** Format: double */
+            purchasePrice?: number | null;
+            /** Format: double */
+            soldCompMedian?: number | null;
+            /** Format: int32 */
+            soldCompCount?: number;
+            /** Format: uuid */
+            channelAccountId?: string;
+            channel?: string | null;
+            accountName?: string | null;
+            /** Format: int32 */
+            channelTitleMaxLength?: number;
+            defaultExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            action?: components["schemas"]["ListingTaskAction"];
+            status?: components["schemas"]["RecommendationStatus"];
+            category?: components["schemas"]["RecommendationCategory"];
+            priority?: string | null;
+            /** Format: int32 */
+            confidenceScore?: number;
+            vettingPassed?: boolean;
+            /** Format: double */
+            currentPrice?: number | null;
+            /** Format: double */
+            suggestedPrice?: number | null;
+            currentTitle?: string | null;
+            suggestedTitle?: string | null;
+            currentDescription?: string | null;
+            suggestedDescription?: string | null;
+            /** Format: double */
+            estimatedNetProceeds?: number | null;
+            /** Format: double */
+            estimatedProfit?: number | null;
+            /** Format: double */
+            estimatedMarginPercent?: number | null;
+            ruleCode?: string | null;
+            source?: string | null;
+            rationale?: string | null;
+            evidence?: string[] | null;
+            guardrailWarnings?: string[] | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            snoozedUntil?: string | null;
+            /** Format: uuid */
+            listingTaskId?: string | null;
+        };
         InventoryReferenceDataDto: {
             categories?: components["schemas"]["InventoryReferenceOptionDto"][] | null;
             brands?: components["schemas"]["InventoryReferenceOptionDto"][] | null;
@@ -12517,6 +13570,8 @@ export interface components {
             size?: string | null;
             colors?: string[] | null;
             photoIds?: string[] | null;
+            sku?: string | null;
+            changedFields?: string[] | null;
         };
         ListingDto: {
             /** Format: uuid */
@@ -12538,6 +13593,8 @@ export interface components {
             title?: string | null;
             description?: string | null;
         };
+        /** @enum {string} */
+        ListingExecutionMode: "Assisted" | "Auto";
         ListingMatchCandidateDto: {
             /** Format: uuid */
             inventoryItemId?: string;
@@ -12589,6 +13646,11 @@ export interface components {
             /** Format: date-time */
             openedAt?: string | null;
             message?: string | null;
+            title?: string | null;
+            description?: string | null;
+            executionMode?: components["schemas"]["ListingExecutionMode"];
+            rationale?: string | null;
+            source?: string | null;
         };
         /** @enum {string} */
         ListingTaskStatus: "Approved" | "Open" | "Done" | "Cancelled";
@@ -13339,7 +14401,11 @@ export interface components {
             marginPercent?: number;
         };
         /** @enum {string} */
+        RecommendationCategory: "Pricing" | "CopyRefresh" | "CrossPost" | "Delist" | "QualityFix";
+        /** @enum {string} */
         RecommendationDecisionType: "Buy" | "Negotiate" | "Pass" | "ResearchRequired" | "Unavailable";
+        /** @enum {string} */
+        RecommendationStatus: "PendingReview" | "Approved" | "Dismissed" | "Snoozed" | "Superseded";
         ReconcilePlatformListingRequest: {
             /** Format: uuid */
             inventoryItemId?: string | null;
@@ -13443,6 +14509,18 @@ export interface components {
         };
         RedeemOrganizationInviteCodeRequest: {
             code?: string | null;
+        };
+        RefreshEvaluationResultDto: {
+            /** Format: int32 */
+            created?: number;
+            /** Format: int32 */
+            updated?: number;
+            /** Format: int32 */
+            superseded?: number;
+            /** Format: int32 */
+            autoApproved?: number;
+            /** Format: int32 */
+            totalPendingReview?: number;
         };
         RefundDto: {
             /** Format: uuid */
@@ -14358,6 +15436,10 @@ export interface components {
             accountName?: string | null;
             reason?: string | null;
         };
+        SnoozeRecommendationRequest: {
+            /** Format: int32 */
+            days?: number;
+        };
         SoldNotRecordedDto: {
             /** Format: uuid */
             platformListingId?: string;
@@ -14828,6 +15910,9 @@ export interface components {
             healthMessage?: string | null;
             loops?: components["schemas"]["SyncLoopDto"][] | null;
             sessions?: components["schemas"]["SyncSessionSeenDto"][] | null;
+            postExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            updateExecutionMode?: components["schemas"]["ListingExecutionMode"];
+            delistExecutionMode?: components["schemas"]["ListingExecutionMode"];
         };
         /** @enum {string} */
         SyncAccountHealth: "Ready" | "NotBound" | "NoBrowser" | "Paused" | "Disabled" | "Unsupported";
@@ -15069,6 +16154,35 @@ export interface components {
             email?: string | null;
             phone?: string | null;
             acceptsMarketing?: boolean;
+        };
+        UpdateEvaluationPolicyRequest: {
+            /** Format: int32 */
+            agingDays?: number;
+            /** Format: int32 */
+            staleDays?: number;
+            /** Format: int32 */
+            agedDays?: number;
+            /** Format: double */
+            agingMarkdownPercent?: number;
+            /** Format: double */
+            staleMarkdownPercent?: number;
+            /** Format: double */
+            agedMarkdownPercent?: number;
+            /** Format: int32 */
+            repriceCooldownDays?: number;
+            /** Format: double */
+            minProfitMarginPercent?: number;
+            /** Format: double */
+            minNetProfitDollars?: number;
+            /** Format: double */
+            maxSingleDropPercent?: number;
+            autoApproveSafeMarkdowns?: boolean;
+            autoApproveDelistsOnSold?: boolean;
+        };
+        UpdateListingExecutionRequest: {
+            post?: components["schemas"]["ListingExecutionMode"];
+            update?: components["schemas"]["ListingExecutionMode"];
+            delist?: components["schemas"]["ListingExecutionMode"];
         };
         UpdateListingRequest: {
             platform?: string | null;
@@ -15467,6 +16581,14 @@ export interface components {
             until?: string | null;
             note?: string | null;
             title?: string | null;
+        };
+        WorkflowPromptDto: {
+            id?: string | null;
+            title?: string | null;
+            description?: string | null;
+            /** Format: int32 */
+            itemCount?: number;
+            prompt?: string | null;
         };
     };
     responses: never;

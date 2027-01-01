@@ -52,7 +52,10 @@ public sealed record AgentAccountDto(
     string? BoundUsername,
     int? SalesEveryMinutes,
     int? ListingsEveryMinutes,
-    IReadOnlyList<AgentLoopDto> Loops);
+    IReadOnlyList<AgentLoopDto> Loops,
+    ListingExecutionMode PostExecutionMode = ListingExecutionMode.Assisted,
+    ListingExecutionMode UpdateExecutionMode = ListingExecutionMode.Assisted,
+    ListingExecutionMode DelistExecutionMode = ListingExecutionMode.Assisted);
 
 /// <summary>
 /// Where one loop on one account stands, whichever browser ran it last — so the popup shows the same
@@ -194,6 +197,12 @@ public sealed record RequestScanResultDto(IReadOnlyList<SyncScanRequestDto> Requ
 /// <summary>Null turns a loop off.</summary>
 public sealed record UpdateSyncScheduleRequest(int? SalesEveryMinutes, int? ListingsEveryMinutes);
 
+/// <summary>Per-action execution mode for a channel account: Assisted (prefill only) or Auto (opt-in human-paced submit).</summary>
+public sealed record UpdateListingExecutionRequest(
+    ListingExecutionMode Post,
+    ListingExecutionMode Update,
+    ListingExecutionMode Delist);
+
 public sealed record BindSyncAccountRequest(string Username, string? MarketplaceUserId = null);
 
 public sealed record RenameSyncAgentRequest(string Name);
@@ -255,7 +264,10 @@ public sealed record SyncAccountDto(
     SyncAccountHealth Health,
     string HealthMessage,
     IReadOnlyList<SyncLoopDto> Loops,
-    IReadOnlyList<SyncSessionSeenDto> Sessions);
+    IReadOnlyList<SyncSessionSeenDto> Sessions,
+    ListingExecutionMode PostExecutionMode = ListingExecutionMode.Assisted,
+    ListingExecutionMode UpdateExecutionMode = ListingExecutionMode.Assisted,
+    ListingExecutionMode DelistExecutionMode = ListingExecutionMode.Assisted);
 
 /// <summary>Whether an item's photos follow this account's listings. Off until someone switches it on.</summary>
 public sealed record UpdatePhotoSyncRequest(bool Enabled);

@@ -29,6 +29,7 @@ public static partial class ListingPlatforms
         new("Poshmark", "poshmark.com", 16, PoshmarkListing()),
         new("Depop", "depop.com", 8, DepopListing()),
         new("Mercari", "mercari.com", 12, MercariListing()),
+        new("Facebook Marketplace", "facebook.com", 10, FacebookMarketplaceListing()),
     ];
 
     public static ListingPlatform? Find(string? platform) =>
@@ -48,4 +49,7 @@ public static partial class ListingPlatforms
 
     [GeneratedRegex(@"^/(?:us/)?item/(m\d+)/?$")]
     private static partial Regex MercariListing();
+
+    [GeneratedRegex(@"^/marketplace/item/(\d+)/?$")]
+    private static partial Regex FacebookMarketplaceListing();
 }

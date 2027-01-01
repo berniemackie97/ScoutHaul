@@ -30,7 +30,7 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => void ensureAlarm());
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === heartbeatAlarm) {
-      void agent.checkIn();
+      void agent.checkIn().then(() => assistant.runAutoQueue());
     }
   });
 
@@ -118,6 +118,9 @@ async function handlePopup(agent: Agent, assistant: ListingAssistant, request: P
         return { ok: true };
       case "listing-start":
         return { ok: true, message: await assistant.start(request.taskId) };
+      case "listing-auto-run":
+        void assistant.runAutoQueue();
+        return { ok: true, message: "Running auto queue." };
       case "disconnect":
         await agent.disconnect();
         return { ok: true };

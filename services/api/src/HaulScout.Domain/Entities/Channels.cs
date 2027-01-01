@@ -51,14 +51,27 @@ public sealed class ChannelAccount : EntityBase, IOrganizationScoped
     /// <summary>How often a paired browser snapshots this account's live listings. Null — the default — is off.</summary>
     public int? ListingsScanEveryMinutes { get; set; }
 
-    /// <summary>
-    /// Whether an item's photos are kept in step with this account's listings. Off until someone switches it on:
-    /// the listing's photos then become the item's photos, replacing what the item had.
-    /// </summary>
+    /// <summary>Execution mode for Post tasks on this account. Defaults to Assisted until opted in.</summary>
+    public ListingExecutionMode PostExecutionMode { get; set; } = ListingExecutionMode.Assisted;
+
+    /// <summary>Execution mode for Update tasks (price, title, description) on this account. Defaults to Assisted until opted in.</summary>
+    public ListingExecutionMode UpdateExecutionMode { get; set; } = ListingExecutionMode.Assisted;
+
+    /// <summary>Execution mode for Delist tasks on this account. Defaults to Assisted until opted in.</summary>
+    public ListingExecutionMode DelistExecutionMode { get; set; } = ListingExecutionMode.Assisted;
 
     public ICollection<ChannelListing> Listings { get; set; } = [];
 
     public bool IsBound => !string.IsNullOrWhiteSpace(BoundUsername);
+
+    /// <summary>The configured execution mode for one listing task action on this account.</summary>
+    public ListingExecutionMode ExecutionModeFor(ListingTaskAction action) => action switch
+    {
+        ListingTaskAction.Post => PostExecutionMode,
+        ListingTaskAction.Update => UpdateExecutionMode,
+        ListingTaskAction.Delist => DelistExecutionMode,
+        _ => ListingExecutionMode.Assisted,
+    };
 
     /// <summary>The schedule for one loop; null when it is off.</summary>
     public int? EveryMinutes(SyncLoopKind loop) => loop switch
@@ -100,6 +113,10 @@ public sealed class ChannelListing : EntityBase, IOrganizationScoped
     public DateTimeOffset? ListedAt { get; set; }
     public DateTimeOffset? SoldAt { get; set; }
     public DateTimeOffset? LastSyncedAt { get; set; }
+    public DateTimeOffset? LastPriceChangedAt { get; set; }
+    public DateTimeOffset? LastCopyChangedAt { get; set; }
+    public string? CurrentTitle { get; set; }
+    public string? CurrentDescription { get; set; }
 
     /// <summary>Last channel tracking error surfaced to the operator (never silently swallowed).</summary>
     public string? LastError { get; set; }

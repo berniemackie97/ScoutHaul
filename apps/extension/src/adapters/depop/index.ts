@@ -91,7 +91,7 @@ export const depopAdapter: MarketplaceAdapter = {
   platform: "Depop",
   origins: ["https://*.depop.com/*"],
   home: origin,
-  workerUrl: `${origin}/robots.txt`,
+  workerUrl: `${origin}/`,
   signInUrl: `${origin}/login/`,
   checkUrl: origin,
 
