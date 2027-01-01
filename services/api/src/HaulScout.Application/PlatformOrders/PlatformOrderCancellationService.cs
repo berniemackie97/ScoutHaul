@@ -1,6 +1,7 @@
 using HaulScout.Application.Common;
 using HaulScout.Application.Contracts;
 using HaulScout.Application.Security;
+using HaulScout.Application.Sync;
 using HaulScout.Domain;
 using HaulScout.Domain.Entities;
 
@@ -17,7 +18,8 @@ public sealed class PlatformOrderCancellationService(
     ICurrentUserContext currentUser,
     ISaleCanceller sales,
     IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock,
+    ISyncIssueStore? syncIssues = null)
 {
     public async Task<AppResult<PlatformOrderDto>> DecideAsync(
         Guid platformOrderId,
@@ -85,6 +87,7 @@ public sealed class PlatformOrderCancellationService(
                     throw new ReversalFailed(failure.Message ?? "That sale could not be reversed.");
                 }
 
+                await CloseCancellationSyncIssuesAsync(order, request.Outcome, token);
                 return AppResult<PlatformOrderDto>.Ok(PlatformOrderDtoFactory.ToPlatformOrderDto(order));
             }, cancellationToken);
         }
@@ -122,5 +125,43 @@ public sealed class PlatformOrderCancellationService(
         }
 
         return null;
+    }
+
+    private async Task CloseCancellationSyncIssuesAsync(
+        PlatformOrder order,
+        PlatformOrderCancellationOutcome outcome,
+        CancellationToken cancellationToken)
+    {
+        if (syncIssues is null || string.IsNullOrWhiteSpace(order.ExternalOrderId))
+        {
+            return;
+        }
+
+        IReadOnlyList<SyncRunIssue> open = await syncIssues.ListOpenByPlatformAsync(
+            currentUser.OrganizationId, order.Platform, cancellationToken);
+        bool changed = false;
+        DateTimeOffset now = clock.GetUtcNow();
+        string resolution = outcome == PlatformOrderCancellationOutcome.Reversed
+            ? "Sale reversed and restocked."
+            : "Sale kept with reason.";
+
+        foreach (SyncRunIssue issue in open)
+        {
+            string code = SyncIssueCodes.Effective(issue.Code, issue.Message, issue.Severity == SyncIssueSeverity.Error);
+            if (code == SyncIssueCodes.CancelledAfterSale
+                && string.Equals(issue.ExternalReference?.Trim(), order.ExternalOrderId.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                issue.State = SyncIssueState.Resolved;
+                issue.ResolvedAt = now;
+                issue.ResolvedByUserId = currentUser.UserId;
+                issue.Resolution = resolution;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await syncIssues.SaveChangesAsync(cancellationToken);
+        }
     }
 }

@@ -54,14 +54,14 @@ export function CommandPaletteTrigger({
       onClick={onOpen}
       aria-label="Search and commands"
       className={cn(
-        "bg-background hover:bg-accent text-muted-foreground flex h-9 w-full items-center gap-2 rounded-lg border px-3 text-left text-sm transition-colors",
+        "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border-border/70 flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-left text-xs transition-colors",
         className,
       )}
     >
-      <Search className="h-4 w-4 shrink-0" aria-hidden />
+      <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="flex-1 truncate">Search or jump to…</span>
       {isMac === null ? null : (
-        <kbd className="bg-muted shrink-0 rounded border px-1.5 font-sans text-[10px]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="bg-card text-muted-foreground shrink-0 rounded border border-border/80 px-1.5 py-0.5 font-sans text-[10px] leading-none shadow-sm">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       )}
     </button>
   );

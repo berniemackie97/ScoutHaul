@@ -10,6 +10,7 @@ public static class SyncIssueCodes
     public const string Network = "NETWORK";
     public const string Challenge = "CHALLENGE";
     public const string CancelledAfterSale = "CANCELLED_AFTER_SALE";
+    public const string OrderAmounts = "ORDER_AMOUNTS";
     public const string PartialScan = "PARTIAL_SCAN";
     public const string RunFailed = "RUN_FAILED";
     public const string Other = "OTHER";
@@ -25,7 +26,8 @@ public static class SyncIssueCodes
         SiteChanged => ("Page could not be read", "The marketplace changed its pages. Update the extension; the raw page is kept."),
         Network => ("Could not reach the marketplace", "Retry; it backs off on its own."),
         Challenge => ("Security check", "Open the marketplace in this browser, complete the check, then resume."),
-        CancelledAfterSale => ("Cancelled after it was recorded", "Correct the sale in HaulScout; sales are never undone automatically."),
+        CancelledAfterSale => ("Cancelled after it was recorded", "Settle the cancellation in Imports -> Orders (reverse & restock, or keep with a reason)."),
+        OrderAmounts => ("Order fees or tax need review", "Open the order to confirm its fees and sales tax, or resolve if the marketplace amount is expected."),
         PartialScan => ("Scan stopped early by design", "Nothing to do: the next scan carries on from here."),
         RunFailed => ("Scan failed", "Retry. If it fails the same way again, the detail below says where."),
         _ => ("Sync issue", null),
@@ -60,6 +62,17 @@ public static class SyncIssueCodes
             return CancelledAfterSale;
         }
 
+        if (text.Contains("sales tax") || text.Contains("order total") || text.Contains("ledger shows fees") || text.Contains("fees are left pending"))
+        {
+            return OrderAmounts;
+        }
+
         return rejected ? Rejected : text.Contains("could not be read") || text.Contains("no id") ? FieldMissing : Other;
     }
+
+    /// <summary>Reclassifies legacy OTHER rows when a clearer category applies.</summary>
+    public static string Effective(string? code, string message, bool rejected) =>
+        string.IsNullOrWhiteSpace(code) || string.Equals(code, Other, StringComparison.OrdinalIgnoreCase)
+            ? Classify(null, message, rejected)
+            : code.Trim().ToUpperInvariant();
 }

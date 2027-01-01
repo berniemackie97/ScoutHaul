@@ -125,7 +125,7 @@ function Row({ itemId, account, listing, cell, price }: { itemId: string; accoun
             ) : (
               <span />
             )}
-            <button type="submit" disabled={pending} className="bg-brand-600 hover:bg-brand-700 h-8 rounded-md px-3 text-sm font-medium text-white disabled:opacity-50">
+            <button type="submit" disabled={pending} className="bg-primary text-primary-foreground hover:bg-primary/90 h-8 rounded-md px-3 text-sm font-medium shadow-sm transition-colors disabled:opacity-50">
               {pending ? "Saving…" : "Save"}
             </button>
           </div>

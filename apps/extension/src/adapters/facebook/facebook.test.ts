@@ -37,6 +37,25 @@ describe("Facebook Marketplace adapter", () => {
 
     const signedOutHtml = `<script type="application/json">{"require":[["CurrentUserInitialData",[],{"USER_ID":"0","NAME":""},270]]}</script>`;
     expect(sessionFromHtml(signedOutHtml)).toEqual({ signedIn: false, username: null, marketplaceUserId: null });
+
+    const nestedHtml = `<script type="application/json">{"require":[["CurrentUserInitialData",[],{"ACCOUNT_ID":"100071164664187","USER_ID":"100071164664187","EXTRA":{"nested":true},"NAME":"Bernie Lorente"},270]]}</script>`;
+    expect(sessionFromHtml(nestedHtml)).toEqual({
+      signedIn: true,
+      username: "Bernie Lorente",
+      marketplaceUserId: "100071164664187",
+    });
+  });
+
+  it("falls back to Facebook c_user cookie when hydrated DOM lacks CurrentUserInitialData", async () => {
+    const context: MarketplaceContext = {
+      ...ctx(pageOf("<html><body><div id='mount_0_0'></div></body></html>")),
+      cookie: async (name) => (name === "c_user" ? "100071164664187" : null),
+    };
+    await expect(facebookMarketplaceAdapter.detectSession(context)).resolves.toEqual({
+      signedIn: true,
+      username: "100071164664187",
+      marketplaceUserId: "100071164664187",
+    });
   });
 
   it("extracts active and sold listings from embedded Relay JSON with zero GraphQL requests", async () => {

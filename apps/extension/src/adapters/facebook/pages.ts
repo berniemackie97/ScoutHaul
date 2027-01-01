@@ -55,33 +55,80 @@ export function assertReadable(page: PageResponse, what: string): void {
   }
 }
 
+function extractBalancedJson(source: string, openBraceIndex: number): string | null {
+  if (source[openBraceIndex] !== "{") return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = openBraceIndex; i < source.length; i++) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{") {
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        return source.slice(openBraceIndex, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
 /**
- * Reads the signed-in Facebook user from the page's own CurrentUserInitialData Relay payload.
- * Costs zero network requests and works on any loaded Facebook page.
+ * Reads the signed-in Facebook user from the page's embedded CurrentUserInitialData or Relay actor fields.
+ * Handles nested objects inside CurrentUserInitialData and hydrated DOM fallback patterns.
  */
 export function sessionFromHtml(body: string): Session | null {
-  const match = /"CurrentUserInitialData"\s*,\s*\[\s*\]\s*,\s*(\{[^}]+\})/.exec(body);
-  if (!match?.[1]) {
-    return null;
+  const marker = /"CurrentUserInitialData"\s*,\s*\[\s*\]\s*,\s*\{/.exec(body);
+  if (marker) {
+    const json = extractBalancedJson(body, marker.index + marker[0].length - 1);
+    if (json) {
+      try {
+        const parsed = JSON.parse(json) as {
+          ACCOUNT_ID?: string;
+          USER_ID?: string;
+          NAME?: string;
+          SHORT_NAME?: string;
+        };
+        const userId = (parsed.USER_ID || parsed.ACCOUNT_ID || "").trim();
+        if (!userId || userId === "0") {
+          return { signedIn: false, username: null, marketplaceUserId: null };
+        }
+
+        const name = (parsed.NAME || parsed.SHORT_NAME || "").trim() || userId;
+        return { signedIn: true, username: name, marketplaceUserId: userId };
+      } catch {
+        // Fall through to secondary markers below.
+      }
+    }
   }
 
-  try {
-    const parsed = JSON.parse(match[1]) as {
-      ACCOUNT_ID?: string;
-      USER_ID?: string;
-      NAME?: string;
-      SHORT_NAME?: string;
-    };
-    const userId = (parsed.USER_ID || parsed.ACCOUNT_ID || "").trim();
-    if (!userId || userId === "0") {
+  // Hydrated or alternate Facebook payloads often still carry USER_ID / ACCOUNT_ID / actorID.
+  const idMatch = /"(?:USER_ID|ACCOUNT_ID|actorID)"\s*:\s*"(\d+)"/.exec(body);
+  if (idMatch?.[1]) {
+    if (idMatch[1] === "0") {
       return { signedIn: false, username: null, marketplaceUserId: null };
     }
 
-    const name = (parsed.NAME || parsed.SHORT_NAME || "").trim() || userId;
-    return { signedIn: true, username: name, marketplaceUserId: userId };
-  } catch {
-    return null;
+    const nameMatch = /"(?:NAME|SHORT_NAME)"\s*:\s*"([^"\\]{1,120})"/.exec(body);
+    const name = nameMatch?.[1]?.trim() || idMatch[1];
+    return { signedIn: true, username: name, marketplaceUserId: idMatch[1] };
   }
+
+  return null;
 }
 
 interface RelayListingNode {

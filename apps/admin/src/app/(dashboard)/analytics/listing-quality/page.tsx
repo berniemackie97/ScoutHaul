@@ -114,7 +114,7 @@ export default async function ListingQualityPage() {
           </p>
           <Link
             href="/imports"
-            className="bg-brand-600 hover:bg-brand-700 mt-5 inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium text-white"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 mt-5 inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium shadow-sm transition-colors"
           >
             Go to imports
           </Link>
@@ -235,7 +235,7 @@ function CategoryRow({ category, max }: { category: CategoryRollup; max: number 
         </div>
       </div>
       <div className="bg-muted mt-3 h-2 overflow-hidden rounded-full">
-        <div className="bg-brand-600 h-full rounded-full" style={{ width: `${width}%` }} />
+        <div className="bg-primary h-full rounded-full" style={{ width: `${width}%` }} />
       </div>
     </div>
   );

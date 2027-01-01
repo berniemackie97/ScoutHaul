@@ -21,14 +21,14 @@ export default async function BrowsersPage({ searchParams }: { searchParams: Pro
   const { data: overview, error } = await api.GET("/api/sync/overview", {});
 
   return (
-    <div className="space-y-8">
-      <Link href="/sync" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Sync
+    <div className="space-y-6">
+      <Link href="/sync" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium transition-colors">
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to Sync
       </Link>
       <PageHeader
         eyebrow="Sync"
         title="Browsers"
-        description="Each browser paired here can sync the marketplace accounts it is signed in to — and nothing else. Its token works only for syncing, rotates on its own, and stops the moment you disconnect it."
+        description="Paired browsers sync only the marketplace accounts they are signed in to. Tokens rotate automatically and revoke immediately on disconnect."
       />
 
       <ConnectBrowser startOpen={query.connect === "1"} />

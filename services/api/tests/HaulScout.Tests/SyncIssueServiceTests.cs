@@ -95,6 +95,29 @@ public sealed class SyncIssueServiceTests
         Assert.NotNull(stored.ResolvedAt);
         Assert.NotNull(stored.ResolvedByUserId);
     }
+
+    [Fact]
+    public async Task Duplicate_open_issues_for_the_same_order_collapse_and_resolve_together()
+    {
+        (HaulScoutDbContext db, Guid org, SyncIssueService service) = Harness(nameof(Duplicate_open_issues_for_the_same_order_collapse_and_resolve_together));
+        SyncRun first = Run(org, "eBay");
+        SyncRun second = Run(org, "eBay");
+        string msg = "eBay's ledger shows fees below nothing for this order, so its fees are left pending.";
+        SyncRunIssue a = new() { OrganizationId = org, SyncRun = first, Code = SyncIssueCodes.Other, ExternalReference = "23-15482-63246", Message = msg, Attempts = 1 };
+        SyncRunIssue b = new() { OrganizationId = org, SyncRun = second, Code = SyncIssueCodes.Other, ExternalReference = "23-15482-63246", Message = msg, Attempts = 1 };
+        db.SyncRunIssues.AddRange(a, b);
+        await db.SaveChangesAsync();
+
+        IReadOnlyList<SyncIssueGroupDto> groups = (await service.ListOpenAsync(CancellationToken.None)).Value!;
+        SyncIssueGroupDto group = Assert.Single(groups);
+        Assert.Equal(SyncIssueCodes.OrderAmounts, group.Code);
+        Assert.Equal("Order fees or tax need review", group.Title);
+        SyncIssueDto collapsed = Assert.Single(group.Issues);
+        Assert.Equal(2, collapsed.Attempts);
+
+        await service.ResolveAsync(collapsed.Id, new ResolveSyncIssueRequest(Dismiss: false, Note: "Verified"), CancellationToken.None);
+        Assert.Equal(0, await db.SyncRunIssues.CountAsync(issue => issue.State == SyncIssueState.Open));
+    }
 }
 
 public sealed class SyncIssueCodesTests
@@ -105,6 +128,8 @@ public sealed class SyncIssueCodesTests
     [InlineData("This sale's receipt did not load in time; the next scan reads it.", false, "PARTIAL_SCAN")]
     [InlineData("A listing's id or price could not be read.", true, "REJECTED")]
     [InlineData("A sale in Vinted's order list has no id.", false, "FIELD_MISSING")]
+    [InlineData("eBay's ledger shows fees below nothing for this order, so its fees are left pending.", false, "ORDER_AMOUNTS")]
+    [InlineData("The order total could not be read, so its sales tax is recorded as none.", false, "ORDER_AMOUNTS")]
     [InlineData("Something odd.", false, "OTHER")]
     public void Older_agents_issues_get_a_kind_from_their_wording(string message, bool rejected, string expected) =>
         Assert.Equal(expected, SyncIssueCodes.Classify(null, message, rejected));

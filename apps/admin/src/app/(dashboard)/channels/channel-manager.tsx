@@ -4,10 +4,11 @@ import { useMemo, useState, useTransition } from "react";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, Plug, Power, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plug, Plus, Power, Trash2, X } from "lucide-react";
 import type { components } from "@overhaul/api-client";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Textarea } from "@overhaul/ui";
+import { Badge, Button, Card, Input, Label, Textarea } from "@overhaul/ui";
 import { NativeSelect } from "@/components/native-select";
+import { PlatformMark } from "@/components/platform-badge";
 import { useConfirm } from "@/components/confirm-dialog";
 import { saveChannelAccount, setChannelActive, deleteChannelAccount, type ChannelActionResult } from "./actions";
 
@@ -18,12 +19,17 @@ const initial: ChannelActionResult = { ok: false, message: "" };
 
 function SubmitButton({ editing }: { editing: boolean }) {
   const { pending } = useFormStatus();
-  return <Button type="submit" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : "Connect channel"}</Button>;
+  return (
+    <Button type="submit" size="sm" disabled={pending}>
+      {pending ? "Saving…" : editing ? "Save changes" : "Connect channel"}
+    </Button>
+  );
 }
 
 export function ChannelManager({ accounts, channels }: { accounts: Account[]; channels: ChannelOption[] }) {
   const router = useRouter();
   const [state, action] = useActionState(saveChannelAccount, initial);
+  const [formOpen, setFormOpen] = useState(accounts.length === 0);
   const [editing, setEditing] = useState<Account | null>(null);
   const [selectedChannel, setSelectedChannel] = useState("");
   const [pending, startTransition] = useTransition();
@@ -43,14 +49,21 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
   const activeChannel = selectedChannel || editing?.channel || "";
   const feeProfiles = listable.find((option) => option.value === activeChannel)?.feeProfiles ?? [];
 
+  function openNew() {
+    setEditing(null);
+    setSelectedChannel("");
+    setFormOpen(true);
+  }
   function startEdit(account: Account) {
     setEditing(account);
     setSelectedChannel(account.channel ?? "");
+    setFormOpen(true);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  function cancelEdit() {
+  function closeForm() {
     setEditing(null);
     setSelectedChannel("");
+    setFormOpen(false);
   }
   function runRow(fn: () => Promise<ChannelActionResult>) {
     startTransition(async () => {
@@ -63,19 +76,146 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
   return (
     <div className="space-y-6">
       {dialog}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{editing ? `Edit ${editing.displayName}` : "Connect a channel"}</CardTitle>
-          <CardDescription>
-            A channel account represents one marketplace login (or your own storefront). Its default fee profile feeds accurate net-profit
-            math, and it&rsquo;s where per-item marketplace presence is tracked.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form key={editing?.id ?? "new"} action={action} className="grid gap-4 sm:grid-cols-2">
-            {editing?.id && <input type="hidden" name="id" value={editing.id} />}
-            <div className="space-y-2">
-              <Label htmlFor="channel">Channel</Label>
+
+      {/* Connected channels FIRST — what you came here to inspect */}
+      <Card className="overflow-hidden">
+        <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-sm font-semibold">Connected channels</h2>
+            <span className="bg-card text-muted-foreground rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums">
+              {accounts.length}
+            </span>
+          </div>
+          <Button type="button" size="sm" onClick={openNew}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Connect channel
+          </Button>
+        </div>
+
+        {rowMessage ? (
+          <div
+            className={`border-b px-5 py-2.5 text-xs ${
+              rowMessage.ok ? "bg-success-surface text-success" : "bg-destructive-surface text-destructive"
+            }`}
+          >
+            {rowMessage.message}
+          </div>
+        ) : null}
+
+        {accounts.length === 0 ? (
+          <div className="text-muted-foreground p-10 text-center text-sm">
+            <Plug className="mx-auto mb-2 h-5 w-5 opacity-60" aria-hidden />
+            No channels connected yet. Click <strong>Connect channel</strong> to add your marketplaces.
+          </div>
+        ) : (
+          <div className="divide-y">
+            {accounts.map((account) => (
+              <div
+                key={account.id}
+                className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+                  account.isActive ? "" : "opacity-60"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <PlatformMark platform={account.channel} size="md" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-foreground">{account.displayName}</span>
+                      <Badge variant="secondary">{account.channel}</Badge>
+                      {account.isNativelySynced ? (
+                        <Badge variant="success">Native</Badge>
+                      ) : null}
+                      {!account.isActive ? <Badge variant="outline">Inactive</Badge> : null}
+                    </div>
+                    <p className="text-muted-foreground mt-0.5 truncate text-xs">
+                      {account.externalAccountId ? (
+                        <span className="font-mono text-foreground/80">{account.externalAccountId}</span>
+                      ) : (
+                        "No handle set"
+                      )}
+                      {" · "}
+                      <span className="tabular-nums">
+                        {account.activeListingCount ?? 0} active listing{account.activeListingCount === 1 ? "" : "s"}
+                      </span>
+                      {account.defaultFeeProfileId ? ` · fee: ${account.defaultFeeProfileId}` : ""}
+                    </p>
+                    {account.notes ? (
+                      <p className="text-muted-foreground mt-1 line-clamp-1 text-xs">{account.notes}</p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1 self-end sm:self-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs"
+                    onClick={() => startEdit(account)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    disabled={pending}
+                    onClick={() => runRow(() => setChannelActive(account.id!, !account.isActive))}
+                    title={account.isActive ? "Deactivate" : "Reactivate"}
+                    aria-label={account.isActive ? "Deactivate channel" : "Reactivate channel"}
+                  >
+                    {account.isActive ? <Power className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-destructive h-8 w-8"
+                    disabled={pending}
+                    onClick={() => {
+                      void confirm({
+                        title: `Remove ${account.displayName}?`,
+                        description: "This can't be undone.",
+                        confirmLabel: "Remove",
+                        destructive: true,
+                      }).then((ok) => {
+                        if (ok) runRow(() => deleteChannelAccount(account.id!));
+                      });
+                    }}
+                    title="Delete"
+                    aria-label="Delete channel"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Collapsible Connect / Edit Panel */}
+      {formOpen ? (
+        <Card className="overflow-hidden">
+          <div className="bg-muted/30 flex items-center justify-between gap-3 border-b px-5 py-3.5">
+            <div>
+              <h3 className="text-sm font-semibold">
+                {editing ? `Edit ${editing.displayName}` : "Connect a channel"}
+              </h3>
+              <p className="text-muted-foreground text-xs">
+                Links a marketplace seller account and default fee profile for accurate net-profit math.
+              </p>
+            </div>
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={closeForm} aria-label="Close form">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <form key={editing?.id ?? "new"} action={action} className="grid gap-4 p-5 sm:grid-cols-2">
+            {editing?.id ? <input type="hidden" name="id" value={editing.id} /> : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="channel" className="text-xs">Channel</Label>
               <NativeSelect
                 id="channel"
                 name="channel"
@@ -96,16 +236,16 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
                 ))}
               </NativeSelect>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="displayName">Account name</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="displayName" className="text-xs">Account name</Label>
               <Input id="displayName" name="displayName" required defaultValue={editing?.displayName ?? ""} placeholder="Overhaul eBay Store" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="externalAccountId">Username / handle / store id</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="externalAccountId" className="text-xs">Username / handle / store id</Label>
               <Input id="externalAccountId" name="externalAccountId" defaultValue={editing?.externalAccountId ?? ""} placeholder="@overhaultrading" />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="defaultFeeProfileId">Default fee profile</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="defaultFeeProfileId" className="text-xs">Default fee profile</Label>
               <NativeSelect id="defaultFeeProfileId" name="defaultFeeProfileId" aria-label="Default fee profile" defaultValue={editing?.defaultFeeProfileId ?? ""}>
                 <option value="">Channel default</option>
                 {feeProfiles.map((profile) => (
@@ -115,98 +255,26 @@ export function ChannelManager({ accounts, channels }: { accounts: Account[]; ch
                 ))}
               </NativeSelect>
             </div>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className="flex items-center gap-2 text-xs sm:col-span-2">
               <input type="checkbox" name="isActive" value="true" defaultChecked={editing ? editing.isActive : true} />
-              <span>Active — include in listing tracking and reporting</span>
+              <span>Active — include in listing tracking, sync, and reporting</span>
             </label>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="notes">Notes</Label>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="notes" className="text-xs">Notes</Label>
               <Textarea id="notes" name="notes" rows={2} defaultValue={editing?.notes ?? ""} placeholder="Subscription tier, store level, seller standing…" />
             </div>
             <div className="flex items-center gap-3 sm:col-span-2">
               <SubmitButton editing={Boolean(editing)} />
-              {editing && (
-                <button type="button" onClick={cancelEdit} className="text-muted-foreground inline-flex items-center gap-1 text-sm hover:text-foreground">
-                  <X className="h-4 w-4" /> Cancel
-                </button>
-              )}
-              {state.message && (
-                <span className={`text-sm ${state.ok ? "text-success" : "text-destructive"}`}>{state.message}</span>
-              )}
+              <Button type="button" variant="ghost" size="sm" onClick={closeForm}>
+                Cancel
+              </Button>
+              {state.message ? (
+                <span className={`text-xs ${state.ok ? "text-success" : "text-destructive"}`}>{state.message}</span>
+              ) : null}
             </div>
           </form>
-        </CardContent>
-      </Card>
-
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Connected channels</h2>
-        {rowMessage && <p className={`text-sm ${rowMessage.ok ? "text-success" : "text-destructive"}`}>{rowMessage.message}</p>}
-        {accounts.length === 0 ? (
-          <div className="bg-muted/20 text-muted-foreground rounded-xl border border-dashed p-10 text-center text-sm">
-            <Plug className="mx-auto mb-2 h-5 w-5" /> No channels connected yet. Add your storefront and marketplaces above.
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {accounts.map((account) => (
-              <Card key={account.id} className={account.isActive ? "" : "opacity-60"}>
-                <CardContent className="flex items-start justify-between gap-3 p-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{account.displayName}</span>
-                      <Badge variant="secondary">{account.channel}</Badge>
-                      {account.isNativelySynced ? (
-                        <Badge variant="success">Native</Badge>
-                      ) : (
-                        <Badge variant="info">Manual</Badge>
-                      )}
-                      {!account.isActive && <Badge variant="outline">Inactive</Badge>}
-                    </div>
-                    <p className="text-muted-foreground mt-1 truncate text-xs">
-                      {account.externalAccountId || "No handle"} · {account.activeListingCount ?? 0} active listing{account.activeListingCount === 1 ? "" : "s"}
-                      {account.defaultFeeProfileId ? ` · fee: ${account.defaultFeeProfileId}` : ""}
-                    </p>
-                    {account.notes && <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{account.notes}</p>}
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <button type="button" onClick={() => startEdit(account)} className="hover:bg-muted rounded-md p-2" title="Edit" aria-label="Edit">
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => runRow(() => setChannelActive(account.id!, !account.isActive))}
-                      className="hover:bg-muted rounded-md p-2 disabled:opacity-40"
-                      title={account.isActive ? "Deactivate" : "Reactivate"}
-                      aria-label="Toggle active"
-                    >
-                      {account.isActive ? <Power className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => {
-                        void confirm({
-                          title: `Remove ${account.displayName}?`,
-                          description: "This can't be undone.",
-                          confirmLabel: "Remove",
-                          destructive: true,
-                        }).then((ok) => {
-                          if (ok) runRow(() => deleteChannelAccount(account.id!));
-                        });
-                      }}
-                      className="text-muted-foreground hover:text-destructive rounded-md p-2 disabled:opacity-40"
-                      title="Delete"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+        </Card>
+      ) : null}
     </div>
   );
 }

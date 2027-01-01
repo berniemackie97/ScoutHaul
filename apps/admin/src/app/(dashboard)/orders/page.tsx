@@ -122,13 +122,13 @@ export default async function OrdersPage({
           <div className="flex shrink-0 flex-wrap gap-2">
             <Link
               href="/orders/new"
-              className="bg-brand-600 hover:bg-brand-700 focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex h-9 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2"
             >
               <Plus className="h-4 w-4" /> Record sale
             </Link>
             <Link
               href="/orders/bundled"
-              className="hover:bg-muted focus-visible:ring-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2"
+              className="bg-card hover:bg-accent focus-visible:ring-ring inline-flex h-9 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2"
             >
               <Plus className="h-4 w-4" /> Bundled sale
             </Link>

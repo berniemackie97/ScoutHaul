@@ -12,8 +12,8 @@ public interface ISyncIssueStore
     /// <summary>Tracked, with its run.</summary>
     Task<SyncRunIssue?> FindAsync(Guid organizationId, Guid issueId, CancellationToken cancellationToken);
 
-    /// <summary>Open issues of one kind on one platform, tracked.</summary>
-    Task<IReadOnlyList<SyncRunIssue>> ListOpenInGroupAsync(Guid organizationId, string platform, string? code, CancellationToken cancellationToken);
+    /// <summary>Open issues on one platform, tracked, so group resolution and duplicate cleanup can close them together.</summary>
+    Task<IReadOnlyList<SyncRunIssue>> ListOpenByPlatformAsync(Guid organizationId, string platform, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
